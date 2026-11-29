@@ -139,9 +139,12 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, seed: int 
     best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
     best_val, best_epoch, since_best, history = float("inf"), -1, 0, []
     for epoch in range(c["max_epochs"]):
+        epoch_t0 = time.time()
         train_loss = _run_epoch(model, edge_index, edge_weight, train_loader, scaler, opt)
         val_mae = _run_epoch(model, edge_index, edge_weight, val_loader, scaler, None)
         history.append({"epoch": epoch, "train_loss": train_loss, "val_mae": val_mae})
+        print(f"epoch {epoch}: train_loss={train_loss:.4f} val_mae={val_mae:.4f} "
+              f"best_val={best_val:.4f} since_best={since_best} ({time.time() - epoch_t0:.1f}s)", flush=True)
         if val_mae < best_val:
             best_val, best_epoch, since_best = val_mae, epoch, 0
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
