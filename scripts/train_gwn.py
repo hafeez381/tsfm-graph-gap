@@ -136,6 +136,10 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, seed: int 
     val_loader = DataLoader(WindowIds(w["val_t"]), batch_size=c["batch_windows"], shuffle=False,
                              collate_fn=collate)
 
+    run_id = f"gwn-L12-f{int(round(fraction * 100))}-s{seed}"
+    run_dir = os.path.join(results, run_id)
+    os.makedirs(run_dir, exist_ok=True)
+
     best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
     best_val, best_epoch, since_best, history = float("inf"), -1, 0, []
     for epoch in range(c["max_epochs"]):
@@ -150,13 +154,19 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, seed: int 
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
         else:
             since_best += 1
+        # Write progress after every epoch, so a cancelled or crashed run still leaves on disk
+        # exactly which epoch it reached and its best checkpoint so far (nothing is only written
+        # at the very end, which previously lost everything when a job was cancelled mid-run).
+        with open(os.path.join(run_dir, "log.jsonl"), "w") as f:
+            for row in history:
+                f.write(json.dumps(row) + "\n")
+        torch.save(best_state, os.path.join(run_dir, "best.pt"))
+        with open(os.path.join(run_dir, "progress.json"), "w") as f:
+            json.dump({"epoch": epoch, "best_epoch": best_epoch, "best_val_mae": best_val,
+                       "since_best": since_best, "done": False}, f, indent=2)
         if since_best >= c["patience_epochs"]:
             break
     model.load_state_dict(best_state)
-
-    run_id = f"gwn-L12-f{int(round(fraction * 100))}-s{seed}"
-    run_dir = os.path.join(results, run_id)
-    os.makedirs(run_dir, exist_ok=True)
 
     metrics = {}
     for split in ("val", "test"):
@@ -167,10 +177,9 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, seed: int 
         np.savez(path, t=t_arr, yhat=yhat_arr)
         metrics[split] = score(path, ds, split, data_dir)
 
-    with open(os.path.join(run_dir, "log.jsonl"), "w") as f:
-        for row in history:
-            f.write(json.dumps(row) + "\n")
-    torch.save(best_state, os.path.join(run_dir, "best.pt"))
+    with open(os.path.join(run_dir, "progress.json"), "w") as f:
+        json.dump({"epoch": history[-1]["epoch"], "best_epoch": best_epoch, "best_val_mae": best_val,
+                   "since_best": since_best, "done": True}, f, indent=2)
 
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     meta = {"git_sha": sha, "run_id": run_id, "fraction": fraction, "seed": seed, "best_epoch": best_epoch,
