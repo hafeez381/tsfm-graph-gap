@@ -11,7 +11,7 @@ from tgg.seed import seed_everything
 
 DEFAULTS = {"lr": 1e-3, "wd": 0.0, "batch_windows": 32, "eval_every": 200,
             "max_steps": 20000, "patience_evals": 10, "seed": 651,
-            "d": 512, "m": 64, "heads": 4, "H": 12, "val_ids": None}
+            "d": 512, "m": 64, "heads": 4, "H": 12, "val_ids": None, "device": "cpu"}
 
 
 def assert_masked(m: torch.Tensor) -> None:
@@ -39,12 +39,18 @@ def _collate(batch: list[dict]) -> dict:
             "y": to("y"), "m": to("m", torch.bool), "t": to("t", torch.int64)}
 
 
+def _to_device(batch: dict, device) -> dict:
+    return {k: v.to(device) for k, v in batch.items()}
+
+
 def validate(model: Adapter, variant_mask: torch.Tensor, loader: DataLoader) -> float:
     """Masked MAE over the whole loader (never a subsample, so fractions stay comparable)."""
+    device = next(model.parameters()).device
     model.eval()
     total_abs, total_n = 0.0, 0
     with torch.no_grad():
         for batch in loader:
+            batch = _to_device(batch, device)
             mask = combine_mask(variant_mask, batch["obs"])
             yhat, _ = model(batch["h"], batch["y0"], batch["s"], mask)
             m = batch["m"]
@@ -73,8 +79,8 @@ def train(cfg: dict) -> dict:
                                collate_fn=_collate, drop_last=True)
     val_loader = DataLoader(val_ds, batch_size=c["batch_windows"], shuffle=False, collate_fn=_collate)
 
-    variant_mask = masks(c["nbr"])[c["variant"]]
-    model = Adapter(d=c["d"], m=c["m"], heads=c["heads"], H=c["H"])
+    variant_mask = masks(c["nbr"].to(c["device"]))[c["variant"]]
+    model = Adapter(d=c["d"], m=c["m"], heads=c["heads"], H=c["H"]).to(c["device"])
     opt = torch.optim.Adam(model.parameters(), lr=c["lr"], weight_decay=c["wd"])
 
     init_val_mae = validate(model, variant_mask, val_loader)
@@ -89,6 +95,7 @@ def train(cfg: dict) -> dict:
         except StopIteration:
             data_iter = iter(train_loader)
             batch = next(data_iter)
+        batch = _to_device(batch, c["device"])
         mask = combine_mask(variant_mask, batch["obs"])
         yhat, _ = model(batch["h"], batch["y0"], batch["s"], mask)
         loss = masked_mae_loss(yhat, batch["y"], batch["m"])

@@ -41,8 +41,9 @@ def assert_trained(model: torch.nn.Module) -> None:
         raise AssertionError("a Graph WaveNet parameter is frozen")
 
 
-def build(N: int, A: np.ndarray, cfg: dict | None = None):
-    """GraphWaveNetModel plus its edge_index/edge_weight from the road graph A (Decision 2)."""
+def build(N: int, A: np.ndarray, cfg: dict | None = None, device: str = "cpu"):
+    """GraphWaveNetModel plus its edge_index/edge_weight from the road graph A (Decision 2),
+    moved to `device` (a Kaggle GPU job must pass "cuda": nothing here moves there by itself)."""
     from tsl.nn.models import GraphWaveNetModel
     from tsl.ops.connectivity import adj_to_edge_index
 
@@ -52,8 +53,9 @@ def build(N: int, A: np.ndarray, cfg: dict | None = None):
         n_layers=c["n_layers"], temporal_kernel_size=c["temporal_kernel_size"],
         spatial_kernel_size=c["spatial_kernel_size"], learned_adjacency=True, n_nodes=N,
         emb_size=c["emb_size"], dilation=c["dilation"], dilation_mod=c["dilation_mod"],
-        norm=c["norm"], dropout=c["dropout"])
+        norm=c["norm"], dropout=c["dropout"]).to(device)
     edge_index, edge_weight = adj_to_edge_index(torch.from_numpy(A))
+    edge_index, edge_weight = edge_index.to(device), edge_weight.to(device)
     assert_trained(model)
     return model, edge_index, edge_weight
 
@@ -72,7 +74,8 @@ def make_input(X_filled: np.ndarray, tod: np.ndarray, t: np.ndarray, scaler: Sca
 
 
 def predict(model: torch.nn.Module, edge_index, edge_weight, x: torch.Tensor, scaler: Scaler) -> torch.Tensor:
-    """(B, N, H) de-normalised forecast in mph."""
+    """(B, N, H) de-normalised forecast in mph. Moves `x` to the model's own device first."""
+    x = x.to(next(model.parameters()).device)
     out = model(x, edge_index, edge_weight)                            # (B, H, N, 1)
     out = out.squeeze(-1).transpose(1, 2)                              # (B, N, H)
     return out * scaler.std + scaler.mean

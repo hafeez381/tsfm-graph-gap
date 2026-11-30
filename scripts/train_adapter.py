@@ -93,9 +93,10 @@ def _attention_on_fixed_windows(model: Adapter, variant_mask: torch.Tensor, cach
 
 
 def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data: str, cache_root: str,
-        results: str, seed: int = GLOBAL_SEED) -> dict:
+        results: str, device: str | None = None, seed: int = GLOBAL_SEED) -> dict:
     t0 = time.time()
     seed_everything(seed)
+    device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     if mode == "smoke":
         d, nbr_np = _synthetic_data_and_graph()
         X, M = d["X"], d["M"]
@@ -118,7 +119,8 @@ def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data
         make_fake_cache(cache_dir, X, M, w)
 
     train_ids = windows.fraction_block(w["train_t"], fraction)
-    cfg = {"cache_dir": cache_dir, "variant": variant, "X": X, "M": M, "train_ids": train_ids, "nbr": nbr}
+    cfg = {"cache_dir": cache_dir, "variant": variant, "X": X, "M": M, "train_ids": train_ids, "nbr": nbr,
+           "device": device}
     if mode == "smoke":
         cfg.update({"eval_every": 10, "max_steps": 50, "patience_evals": 3,
                     "batch_windows": min(DEFAULTS["batch_windows"], len(train_ids))})
@@ -166,5 +168,6 @@ if __name__ == "__main__":
     ap.add_argument("--data", default="data")
     ap.add_argument("--cache-root", default="cache", dest="cache_root")
     ap.add_argument("--results", default="results")
+    ap.add_argument("--device", default=None)
     ap.add_argument("--seed", type=int, default=GLOBAL_SEED)
     print(json.dumps(run(**vars(ap.parse_args())), indent=2, default=str))

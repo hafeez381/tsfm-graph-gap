@@ -38,7 +38,7 @@ def _predict_median(pipeline, context: np.ndarray, batch: int = 256) -> np.ndarr
     out = []
     for i in range(0, len(context), batch):
         q = pipeline.predict(torch.from_numpy(context[i:i + batch]), prediction_length=H)
-        out.append(q[:, finetune.MEDIAN_IDX, :].to(torch.float32).numpy())
+        out.append(q[:, finetune.MEDIAN_IDX, :].to(torch.float32).cpu().numpy())
     return np.concatenate(out)
 
 
@@ -100,9 +100,14 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, device: st
     init_val_mae = masked_mae(y0_init, y_val[val_sub], my_val[val_sub])
     pipeline.model.train()
 
+    run_id = f"ft-bolt-L12-f{int(round(fraction * 100))}-s{seed}"
+    run_dir = os.path.join(results, run_id)
+    os.makedirs(run_dir, exist_ok=True)
+
     history = [{"step": 0, "train_loss": None, "val_mae": init_val_mae}]
     best_val, best_step, since_best = init_val_mae, 0, 0
     best_state = {k: v.detach().clone() for k, v in pipeline.model.state_dict().items()}
+    print(f"step 0: val_mae={init_val_mae:.4f}", flush=True)
 
     step = 0
     while step < c["max_steps"] and since_best < c["patience_evals"]:
@@ -129,13 +134,20 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, device: st
                 best_state = {k: v.detach().clone() for k, v in pipeline.model.state_dict().items()}
             else:
                 since_best += 1
+            print(f"step {step}: train_loss={loss.item():.4f} val_mae={val_mae:.4f} "
+                  f"best_val={best_val:.4f} since_best={since_best}", flush=True)
+            # Checkpoint progress every eval, so a cancelled or crashed run leaves on disk which
+            # step it reached and its best checkpoint so far.
+            with open(os.path.join(run_dir, "log.jsonl"), "w") as f:
+                for row in history:
+                    f.write(json.dumps(row) + "\n")
+            torch.save(best_state, os.path.join(run_dir, "best.pt"))
+            with open(os.path.join(run_dir, "progress.json"), "w") as f:
+                json.dump({"step": step, "best_step": best_step, "best_val_mae": best_val,
+                           "since_best": since_best, "done": False}, f, indent=2)
 
     pipeline.model.load_state_dict(best_state)
     pipeline.model.eval()
-
-    run_id = f"ft-bolt-L12-f{int(round(fraction * 100))}-s{seed}"
-    run_dir = os.path.join(results, run_id)
-    os.makedirs(run_dir, exist_ok=True)
 
     metrics = {}
     for split in ("val", "test"):
@@ -144,10 +156,9 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, device: st
         np.savez(path, t=t, yhat=y0)
         metrics[split] = score(path, ds, split, data_dir)
 
-    with open(os.path.join(run_dir, "log.jsonl"), "w") as f:
-        for row in history:
-            f.write(json.dumps(row) + "\n")
-    torch.save(best_state, os.path.join(run_dir, "best.pt"))
+    with open(os.path.join(run_dir, "progress.json"), "w") as f:
+        json.dump({"step": history[-1]["step"], "best_step": best_step, "best_val_mae": best_val,
+                   "since_best": since_best, "done": True}, f, indent=2)
 
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     meta = {"git_sha": sha, "run_id": run_id, "fraction": fraction, "seed": seed, "best_step": best_step,

@@ -53,7 +53,12 @@ def contexts_and_targets(X: np.ndarray, M: np.ndarray, t: np.ndarray, L: int = 1
 
 
 def loss_and_preds(pipeline, context: torch.Tensor, target: torch.Tensor, target_mask: torch.Tensor):
-    """One forward pass of the unfrozen model: pinball loss (eq. 8) and the de-normalised median forecast."""
+    """One forward pass of the unfrozen model: pinball loss (eq. 8) and the de-normalised median forecast.
+
+    Unlike pipeline.predict(), a direct call to pipeline.model does not move its inputs to the
+    model's device by itself, so this does it here."""
+    device = next(pipeline.model.parameters()).device
+    context, target, target_mask = context.to(device), target.to(device), target_mask.to(device)
     out = pipeline.model(context=context, target=target, target_mask=target_mask)
     y0 = out.quantile_preds[:, MEDIAN_IDX, :]
     return out.loss, y0
