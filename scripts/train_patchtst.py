@@ -6,7 +6,6 @@ Usage: python -m scripts.train_patchtst --fraction 1.0 --mode smoke
 import argparse
 import json
 import os
-import subprocess
 import time
 
 import numpy as np
@@ -17,6 +16,7 @@ from tgg.adapter.train import DEFAULTS as ADAPTER_DEFAULTS
 from tgg.baselines import patchtst
 from tgg.data import windows
 from tgg.eval.harness import score, targets
+from tgg.gitsha import git_sha
 from tgg.seed import GLOBAL_SEED, seed_everything
 
 SMOKE_T, SMOKE_N = 600, 10
@@ -184,7 +184,7 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, device: st
         json.dump({"step": history[-1]["step"], "best_step": best_step, "best_val_mae": best_val,
                    "since_best": since_best, "done": True}, f, indent=2)
 
-    sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    sha = git_sha()
     meta = {"git_sha": sha, "run_id": run_id, "fraction": fraction, "seed": seed, "best_step": best_step,
             "best_val_mae": best_val, "trained_params": sum(p.numel() for p in model.parameters()),
             "frozen_params": 0, "wall_seconds": round(time.time() - t0, 2)}

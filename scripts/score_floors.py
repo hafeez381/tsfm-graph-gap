@@ -5,14 +5,13 @@ Usage: python -m scripts.score_floors [--ds metr_la] [--data data] [--results re
 import argparse
 import json
 import os
-
-import subprocess
 import time
 
 import numpy as np
 
 from tgg.baselines import naive
 from tgg.eval.harness import score
+from tgg.gitsha import git_sha
 
 
 def run(ds: str, data: str, results: str) -> dict:
@@ -30,7 +29,7 @@ def run(ds: str, data: str, results: str) -> dict:
             path = os.path.join(run_dir, f"{split}_preds.npz")
             np.savez(path, t=t, yhat=fn(t))
             out[f"{name}/{split}"] = score(path, ds, split, data)["populations"]["all"]
-        sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        sha = git_sha()
         meta = {"git_sha": sha, "model": name, "dataset": ds, "trained_params": 0, "frozen_params": 0,
                 "fit": "training steps only" if name == "hist-avg" else "none (lookback only, HA fallback)",
                 "created": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
