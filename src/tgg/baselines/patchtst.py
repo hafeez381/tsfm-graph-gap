@@ -12,7 +12,7 @@ DEFAULTS = {"patch_length": 4, "patch_stride": 2, "d_model": 64, "num_hidden_lay
             "head_dropout": 0.2, "scaling": "std"}
 
 
-def build(cfg: dict | None = None) -> torch.nn.Module:
+def build(cfg: dict | None = None, device: str = "cpu") -> torch.nn.Module:
     from transformers import PatchTSTConfig, PatchTSTForPrediction
 
     c = {**DEFAULTS, **(cfg or {})}
@@ -22,13 +22,14 @@ def build(cfg: dict | None = None) -> torch.nn.Module:
         num_attention_heads=c["num_attention_heads"], ffn_dim=c["ffn_dim"],
         attention_dropout=c["attention_dropout"], ff_dropout=c["ff_dropout"],
         head_dropout=c["head_dropout"], scaling=c["scaling"], loss="mse")
-    model = PatchTSTForPrediction(config)
+    model = PatchTSTForPrediction(config).to(device)
     assert model.model.patchifier.num_patches == 5, model.model.patchifier.num_patches
     return model
 
 
 def predict(model: torch.nn.Module, x: torch.Tensor) -> torch.Tensor:
-    """x: (B, N, L) mph, forward-filled. Returns (B, N, H) mph."""
+    """x: (B, N, L) mph, forward-filled. Returns (B, N, H) mph, on the model's own device."""
     B, N, Lw = x.shape
+    x = x.to(next(model.parameters()).device)
     out = model(past_values=x.reshape(B * N, Lw, 1)).prediction_outputs  # (B*N, H, 1)
     return out.squeeze(-1).reshape(B, N, -1)

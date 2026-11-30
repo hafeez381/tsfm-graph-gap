@@ -62,12 +62,14 @@ def _make_collate(X_filled: np.ndarray, X: np.ndarray, M: np.ndarray):
 
 
 def validate(model, loader) -> float:
+    device = next(model.parameters()).device
     model.eval()
     total_abs, total_n = 0.0, 0
     with torch.no_grad():
         for x, y, m, _ in loader:
             if not m.any():
                 continue
+            y, m = y.to(device), m.to(device)
             yhat = patchtst.predict(model, x)
             total_abs += (yhat - y).abs()[m].sum().item()
             total_n += int(m.sum().item())
@@ -77,10 +79,11 @@ def validate(model, loader) -> float:
     return total_abs / total_n
 
 
-def run(fraction: float, mode: str, ds: str, data: str, results: str, seed: int = GLOBAL_SEED,
-        cfg: dict | None = None) -> dict:
+def run(fraction: float, mode: str, ds: str, data: str, results: str, device: str | None = None,
+        seed: int = GLOBAL_SEED, cfg: dict | None = None) -> dict:
     t0 = time.time()
     seed_everything(seed)
+    device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     train_cfg = {**ADAPTER_DEFAULTS, **(cfg or {})}
     if mode == "smoke":
         X, M, X_filled, ts = _synthetic_data()
@@ -98,7 +101,7 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, seed: int 
         w = np.load(os.path.join(data_dir, f"{ds}_windows.npz"))
         X, M, X_filled, ts = d["X"], d["M"], d["X_filled"], d["ts"]
 
-    model = patchtst.build()
+    model = patchtst.build(device=device)
     opt = torch.optim.Adam(model.parameters(), lr=train_cfg["lr"], weight_decay=train_cfg["wd"])
 
     train_ids = windows.fraction_block(w["train_t"], fraction)
@@ -108,10 +111,22 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, seed: int 
     val_loader = DataLoader(WindowIds(w["val_t"]), batch_size=train_cfg["batch_windows"], shuffle=False,
                              collate_fn=collate)
 
+    run_id = f"patchtst-L12-f{int(round(fraction * 100))}-s{seed}"
+    run_dir = os.path.join(results, run_id)
+    os.makedirs(run_dir, exist_ok=True)
+
     init_val_mae = validate(model, val_loader)
     history = [{"step": 0, "train_loss": None, "val_mae": init_val_mae}]
     best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
     best_step, best_val, since_best = 0, init_val_mae, 0
+    print(f"step 0: val_mae={init_val_mae:.4f}", flush=True)
+    with open(os.path.join(run_dir, "log.jsonl"), "w") as f:
+        for row in history:
+            f.write(json.dumps(row) + "\n")
+    torch.save(best_state, os.path.join(run_dir, "best.pt"))
+    with open(os.path.join(run_dir, "progress.json"), "w") as f:
+        json.dump({"step": 0, "best_step": best_step, "best_val_mae": best_val,
+                   "since_best": since_best, "done": False}, f, indent=2)
 
     step, data_iter = 0, iter(train_loader)
     while step < train_cfg["max_steps"] and since_best < train_cfg["patience_evals"]:
@@ -122,6 +137,7 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, seed: int 
             x, y, m, _ = next(data_iter)
         if not m.any():
             continue
+        y, m = y.to(device), m.to(device)
         yhat = patchtst.predict(model, x)
         loss = (yhat - y).abs()[m].mean()
         opt.zero_grad()
@@ -136,11 +152,18 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, seed: int 
                 best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
             else:
                 since_best += 1
+            print(f"step {step}: train_loss={loss.item():.4f} val_mae={val_mae:.4f} "
+                  f"best_val={best_val:.4f} since_best={since_best}", flush=True)
+            # Checkpoint progress every eval, so a cancelled or crashed run leaves on disk which
+            # step it reached and its best checkpoint so far.
+            with open(os.path.join(run_dir, "log.jsonl"), "w") as f:
+                for row in history:
+                    f.write(json.dumps(row) + "\n")
+            torch.save(best_state, os.path.join(run_dir, "best.pt"))
+            with open(os.path.join(run_dir, "progress.json"), "w") as f:
+                json.dump({"step": step, "best_step": best_step, "best_val_mae": best_val,
+                           "since_best": since_best, "done": False}, f, indent=2)
     model.load_state_dict(best_state)
-
-    run_id = f"patchtst-L12-f{int(round(fraction * 100))}-s{seed}"
-    run_dir = os.path.join(results, run_id)
-    os.makedirs(run_dir, exist_ok=True)
 
     metrics = {}
     model.eval()
@@ -150,17 +173,16 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, seed: int 
         t_all, yhat_all = [], []
         with torch.no_grad():
             for x, _, _, t in loader:
-                yhat_all.append(patchtst.predict(model, x).numpy())
+                yhat_all.append(patchtst.predict(model, x).cpu().numpy())
                 t_all.append(t.numpy())
         t_arr, yhat_arr = np.concatenate(t_all), np.concatenate(yhat_all)
         path = os.path.join(run_dir, f"{split}_preds.npz")
         np.savez(path, t=t_arr, yhat=yhat_arr)
         metrics[split] = score(path, ds, split, data_dir)
 
-    with open(os.path.join(run_dir, "log.jsonl"), "w") as f:
-        for row in history:
-            f.write(json.dumps(row) + "\n")
-    torch.save(best_state, os.path.join(run_dir, "best.pt"))
+    with open(os.path.join(run_dir, "progress.json"), "w") as f:
+        json.dump({"step": history[-1]["step"], "best_step": best_step, "best_val_mae": best_val,
+                   "since_best": since_best, "done": True}, f, indent=2)
 
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     meta = {"git_sha": sha, "run_id": run_id, "fraction": fraction, "seed": seed, "best_step": best_step,
@@ -178,5 +200,6 @@ if __name__ == "__main__":
     ap.add_argument("--ds", default="metr_la")
     ap.add_argument("--data", default="data")
     ap.add_argument("--results", default="results")
+    ap.add_argument("--device", default=None)
     ap.add_argument("--seed", type=int, default=GLOBAL_SEED)
     print(json.dumps(run(**vars(ap.parse_args())), indent=2, default=str))

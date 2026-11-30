@@ -70,11 +70,13 @@ def _make_collate(X_filled: np.ndarray, tod: np.ndarray, X: np.ndarray, M: np.nd
 
 def _run_epoch(model, edge_index, edge_weight, loader, scaler, opt=None) -> float:
     """One pass over `loader`. Trains if `opt` is given, else returns the masked validation MAE."""
+    device = next(model.parameters()).device
     model.train(opt is not None)
     total_abs, total_n = 0.0, 0
     for x, y, m, _ in loader:
         if not m.any():
             continue
+        y, m = y.to(device), m.to(device)
         if opt is not None:
             yhat = gwn.predict(model, edge_index, edge_weight, x, scaler)
             loss = (yhat - y).abs()[m].mean()
@@ -99,14 +101,15 @@ def _predict_split(model, edge_index, edge_weight, scaler, loader) -> tuple[np.n
         for x, _, _, t in loader:
             yhat = gwn.predict(model, edge_index, edge_weight, x, scaler)
             t_all.append(t.numpy())
-            yhat_all.append(yhat.numpy())
+            yhat_all.append(yhat.cpu().numpy())
     return np.concatenate(t_all), np.concatenate(yhat_all)
 
 
-def run(fraction: float, mode: str, ds: str, data: str, results: str, seed: int = GLOBAL_SEED,
-        cfg: dict | None = None) -> dict:
+def run(fraction: float, mode: str, ds: str, data: str, results: str, device: str | None = None,
+        seed: int = GLOBAL_SEED, cfg: dict | None = None) -> dict:
     t0 = time.time()
     seed_everything(seed)
+    device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     c = {**gwn.DEFAULTS, **(cfg or {})}
     if mode == "smoke":
         X, M, X_filled, tod, A = _synthetic_data_and_graph()
@@ -126,7 +129,7 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, seed: int 
 
     N = X.shape[1]
     scaler = gwn.Scaler.fit(X_filled, int(w["train_end"]))
-    model, edge_index, edge_weight = gwn.build(N, A, c)
+    model, edge_index, edge_weight = gwn.build(N, A, c, device)
     opt = torch.optim.Adam(model.parameters(), lr=c["lr"], weight_decay=c["weight_decay"])
 
     train_ids = windows.fraction_block(w["train_t"], fraction)
@@ -197,5 +200,6 @@ if __name__ == "__main__":
     ap.add_argument("--ds", default="metr_la")
     ap.add_argument("--data", default="data")
     ap.add_argument("--results", default="results")
+    ap.add_argument("--device", default=None)
     ap.add_argument("--seed", type=int, default=GLOBAL_SEED)
     print(json.dumps(run(**vars(ap.parse_args())), indent=2, default=str))
