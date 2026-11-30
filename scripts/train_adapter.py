@@ -6,7 +6,6 @@ Usage: python -m scripts.train_adapter --cache bolt-L12 --variant gat --fraction
 import argparse
 import json
 import os
-import subprocess
 import time
 
 import numpy as np
@@ -18,6 +17,7 @@ from tgg.adapter.model import Adapter, combine_mask, masks
 from tgg.adapter.train import DEFAULTS, _collate, train
 from tgg.data import windows
 from tgg.eval.harness import score
+from tgg.gitsha import git_sha
 from tgg.seed import GLOBAL_SEED, seed_everything
 from tgg.tsfm import cache
 
@@ -43,7 +43,7 @@ def make_fake_cache(cache_dir: str, X: np.ndarray, M: np.ndarray, w: dict, d: in
     y0 is the last observed lookback value repeated; h is random, uncorrelated with anything."""
     rng = np.random.default_rng(GLOBAL_SEED)
     N = X.shape[1]
-    sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    sha = git_sha()
     for split in ("train", "val", "test"):
         t = w[f"{split}_t"]
         n = len(t)
@@ -148,7 +148,7 @@ def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data
         for row in out["history"]:
             f.write(json.dumps(row) + "\n")
 
-    sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    sha = git_sha()
     meta = {"git_sha": sha, "run_id": run_id, "cache": cache_name, "variant": variant, "fraction": fraction,
             "seed": seed, "best_step": out["best_step"], "best_val_mae": out["best_val_mae"],
             "trained_params": sum(p.numel() for p in model.parameters()), "frozen_params": 0,

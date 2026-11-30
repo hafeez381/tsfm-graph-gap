@@ -7,7 +7,6 @@ Usage: python -m scripts.build_cache_timesfm --mode smoke
 import argparse
 import json
 import os
-import subprocess
 import time
 
 import numpy as np
@@ -15,6 +14,7 @@ import numpy as np
 from tgg.baselines.naive import assert_train_only_fit
 from tgg.data import windows
 from tgg.eval.harness import score
+from tgg.gitsha import git_sha
 from tgg.seed import GLOBAL_SEED, seed_everything
 from tgg.tsfm import cache
 from tgg.tsfm import timesfm as tfm
@@ -97,7 +97,7 @@ def build_split(model, pca, X: np.ndarray, M: np.ndarray, t: np.ndarray, out_dir
             timed_seconds, timed_windows = time.time() - t0, j
     for a in arrays.values():
         a.flush()
-    sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    sha = git_sha()
     manifest = cache.write_manifest(out_dir, sha, "timesfm-L12", names=list(arrays))
     timed_seconds = timed_seconds if timed_seconds is not None else 0.0
     timing = {"windows": timed_windows, "seconds": round(timed_seconds, 4),

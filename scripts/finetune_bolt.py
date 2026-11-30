@@ -6,7 +6,6 @@ Usage: python -m scripts.finetune_bolt --fraction 1.0 --mode smoke
 import argparse
 import json
 import os
-import subprocess
 import time
 
 import numpy as np
@@ -14,6 +13,7 @@ import torch
 
 from tgg.data import windows
 from tgg.eval.harness import score
+from tgg.gitsha import git_sha
 from tgg.seed import GLOBAL_SEED, seed_everything
 from tgg.tsfm import bolt, finetune
 
@@ -160,7 +160,7 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, device: st
         json.dump({"step": history[-1]["step"], "best_step": best_step, "best_val_mae": best_val,
                    "since_best": since_best, "done": True}, f, indent=2)
 
-    sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    sha = git_sha()
     meta = {"git_sha": sha, "run_id": run_id, "fraction": fraction, "seed": seed, "best_step": best_step,
             "best_val_mae": best_val, "n_train_sensor_windows": n_train, "n_dropped_flat_windows": n_dropped,
             "trained_params": sum(p.numel() for p in pipeline.model.parameters()), "frozen_params": 0,

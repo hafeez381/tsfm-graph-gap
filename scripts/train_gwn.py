@@ -6,7 +6,6 @@ Usage: python -m scripts.train_gwn --fraction 1.0 --mode smoke
 import argparse
 import json
 import os
-import subprocess
 import time
 
 import numpy as np
@@ -15,6 +14,7 @@ from torch.utils.data import DataLoader, Dataset
 
 from tgg.baselines import gwn
 from tgg.data import windows
+from tgg.gitsha import git_sha
 from tgg.eval.harness import score, targets
 from tgg.seed import GLOBAL_SEED, seed_everything
 
@@ -184,7 +184,7 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, device: st
         json.dump({"epoch": history[-1]["epoch"], "best_epoch": best_epoch, "best_val_mae": best_val,
                    "since_best": since_best, "done": True}, f, indent=2)
 
-    sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    sha = git_sha()
     meta = {"git_sha": sha, "run_id": run_id, "fraction": fraction, "seed": seed, "best_epoch": best_epoch,
             "best_val_mae": best_val, "trained_params": sum(p.numel() for p in model.parameters()),
             "frozen_params": 0, "scaler": scaler.state_dict(), "wall_seconds": round(time.time() - t0, 2)}
