@@ -1,0 +1,20 @@
+{
+  "split": "val",
+  "n_windows": 3417,
+  "n_sensor_windows": 707319,
+  "n_excluded_no_lookback": 36663,
+  "share_excluded_no_lookback": 0.05183375534942508,
+  "populations": {
+    "all": {
+      "n_targets": 7845714,
+      "mae_h3": 2.5608061472714008,
+      "rmse_h3": 5.037290857761526,
+      "mae_h6": 2.9381406060896285,
+      "rmse_h6": 6.068292778784841,
+      "mae_h12": 3.3558961791085524,
+      "rmse_h12": 7.069423994571979,
+      "mae_avg": 2.89511008425561,
+      "rmse_avg": 5.992353439377743
+    }
+  }
+}
