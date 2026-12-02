@@ -1,0 +1,15 @@
+{
+  "git_sha": "e12e3a667073fd682099194950064291d5fd1434",
+  "run_id": "gwn-L12-f5-s651",
+  "fraction": 0.05,
+  "seed": 651,
+  "best_epoch": 63,
+  "best_val_mae": 3.1636439329983124,
+  "trained_params": 301208,
+  "frozen_params": 0,
+  "scaler": {
+    "mean": 58.43428039550781,
+    "std": 13.099793434143066
+  },
+  "wall_seconds": 1115.75
+}
