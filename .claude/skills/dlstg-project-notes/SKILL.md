@@ -47,7 +47,7 @@ Ideas and decisions go into the notes or the guide, never only into the chat rep
 
 ## Theory rules
 
-- **Lecture notes first.** The course lecture notes are in `My Notes/` of the same repository (`DLSTG_Lecture_<n> - <title>.md`, plus paper notes such as `DLSTG_Paper - Graph WaveNet.md`). Before linking, list a file's headings with `grep -n "^#" "<file>"`: headings get edited, so never link from memory. Link by exact heading, dropping characters Obsidian strips (a colon): `[[DLSTG_Lecture_6 - Spatiotemporal Modeling#3.2 Heading|L6 §3.2]]`. Quote the lecture's own sentence or formula verbatim in a `>` block, then explain how it applies here.
+- **Lecture notes first.** The course lecture notes are in `Lecture Notes/` of the same repository (`DLSTG_Lecture_<n> - <title>.md`, plus paper notes such as `DLSTG_Paper - Graph WaveNet.md`). Before linking, list a file's headings with `grep -n "^#" "<file>"`: headings get edited, so never link from memory. Link by exact heading, dropping characters Obsidian strips (a colon): `[[DLSTG_Lecture_6 - Spatiotemporal Modeling#3.2 Heading|L6 §3.2]]`. Quote the lecture's own sentence or formula verbatim in a `>` block, then explain how it applies here.
 - **Do not repeat the project notes.** Where `DLSTG Project — Background Primer.md` or `DLSTG Project — Research Directions.md` already explains something, link its section instead of re-explaining it.
 - **Where the lectures do not cover it**, explain it from the papers in `DLSTG Project/papers/` and say the lectures do not cover it yet.
 
