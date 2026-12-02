@@ -36,6 +36,11 @@ if not os.path.exists(os.path.join(data_dir, "metr_la.npz")):
     if build_data.returncode:
         sys.exit(build_data.returncode)
 
+# Build the populations file too, so score() reports P_onset, P_steady and the graph thirds (guide C4).
+populations = subprocess.run([sys.executable, "-u", "-m", "scripts.build_populations", "--ds", "metr_la",
+                              "--data", data_dir, "--results", os.path.join(OUT, "results")], cwd=CODE, env=env)
+if populations.returncode:
+    sys.exit(populations.returncode)
 for fraction in ("0.05", "0.25", "1.0"):
     r = subprocess.run(
         [sys.executable, "-u", "-m", "scripts.finetune_bolt", "--fraction", fraction, "--mode", "full",
