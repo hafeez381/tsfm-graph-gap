@@ -1,0 +1,13 @@
+{
+  "git_sha": "e12e3a667073fd682099194950064291d5fd1434",
+  "run_id": "full-bolt-L12-f25-s651",
+  "cache": "bolt-L12",
+  "variant": "full",
+  "fraction": 0.25,
+  "seed": 651,
+  "best_step": 5000,
+  "best_val_mae": 3.630989222716457,
+  "trained_params": 37836,
+  "frozen_params": 0,
+  "wall_seconds": 241.12
+}
