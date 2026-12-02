@@ -26,7 +26,7 @@ an em dash (`DLSTG Project — Implementation Guide.md`): quote paths in the she
 | `DLSTG Project/DLSTG Project — Implementation Guide.md` | **The plan.** Tasks C0–C23, each with owner, wave, **Needs**, decisions used, steps (checkboxes), verification checks and pitfalls. §0.1 owners, §0.2 dates, §0.5 change log, §0.6 RQs, §0.7 GPU jobs, §0.8 waves and hand-offs, §0.9 proposed runs, §2 notation and equations, §4 design decisions, §5 config, §6.2 file interfaces | Read the whole task before coding and follow it. Its checks are the definition of done. Where the code must differ from the guide, change the guide too (step below) |
 | `DLSTG Project/DLSTG Project — Project Notes.md` | **The research notes**: question, hypotheses, theory per measurement, findings, open questions, proposals, self-check. No code | Patch it with the `dlstg-project-notes` skill after every task or result |
 | `DLSTG Project/DLSTG Project — Background Primer.md`, `DLSTG Project — Research Directions.md` | Why each method works; literature, hypotheses, measurement toolkit | Theory for the project; link to their sections instead of repeating them |
-| `My Notes/DLSTG_Lecture_<n> - <title>.md`, `DLSTG_Paper - Graph WaveNet.md` | The course's lecture notes (the user's) | **Theory comes from here first**: cite the exact heading and quote the lecture verbatim |
+| `Lecture Notes/DLSTG_Lecture_<n> - <title>.md`, `DLSTG_Paper - Graph WaveNet.md` | The course's lecture notes (the user's) | **Theory comes from here first**: cite the exact heading and quote the lecture verbatim |
 | `DLSTG Project/papers/*.pdf`, `Instructor Notes/` | Project papers; instructor slides and readings | Read for anything the lecture notes do not cover |
 | `DLSTG Project/Proposal Concise/`, `proposal/` | The submitted proposal | The source of `[FIXED — P]` values in the guide |
 | `attachments/` | Images used by the notes | See "Images" below |
@@ -39,8 +39,8 @@ an em dash (`DLSTG Project — Implementation Guide.md`): quote paths in the she
 - When a task is done: tick its checkboxes, and if a date, decision, check or interface changed, edit that
   place in the guide and add a change-log row. Commit with `docs(project): <summary>` and push the same day.
 
-**Theory.** For any concept a task or a note needs, look in `My Notes/` first. List a note's headings with
-`grep -n "^#" "My Notes/<file>.md"` and link the exact heading (Obsidian drops colons from heading links):
+**Theory.** For any concept a task or a note needs, look in `Lecture Notes/` first. List a note's headings with
+`grep -n "^#" "Lecture Notes/<file>.md"` and link the exact heading (Obsidian drops colons from heading links):
 `[[DLSTG_Lecture_7 - Graph Neural Networks#6.4 GCN versus GAT — a dynamic adjacency|L7 §6.4]]`. Quote the
 lecture's own sentence or formula. Then the Background Primer and Research Directions, then the papers.
 
