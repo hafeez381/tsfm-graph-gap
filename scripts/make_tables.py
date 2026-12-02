@@ -7,6 +7,8 @@ import glob
 import json
 import os
 
+from tgg.eval import stats
+
 POP_NAMES = {"all": r"$P_{\text{all}}$", "onset": r"$P_{\text{onset}}$", "steady": r"$P_{\text{steady}}$",
              "graph_hi": r"$P_{\text{graph-hi}}$", "graph_lo": r"$P_{\text{graph-lo}}$"}
 
@@ -43,6 +45,29 @@ def population_table(rs: list[tuple[str, dict]]) -> str:
     return "\n".join(rows + [r"\bottomrule", r"\end{tabular}", ""])
 
 
+ZS = [("bolt-zs-L12", "Chronos-Bolt", "1 h"), ("bolt-zs-L288", "Chronos-Bolt", "1 d"),
+      ("timesfm-zs-L12", "TimesFM 2.5", "1 h"), ("timesfm-zs-L288", "TimesFM 2.5", "1 d"),
+      ("chronos2-zs-L12", "Chronos-2", "1 h"), ("chronos2-zs-L288", "Chronos-2", "1 d")]
+
+
+def gap_table(results: str, ref: str = "gwn-L12-f100-s651") -> str:
+    """Zero-shot MAE at 15/30/60 min and the 60-min gap to Graph WaveNet with its paired day-bootstrap interval."""
+    st = stats.load(os.path.join(results, ref, "day_sums.npz"))
+    rows = [r"\begin{tabular}{llrrrr}", r"\toprule",
+            r"Encoder & Lookback & 15 min & 30 min & 60 min & Gap at 60 min (95\% interval) \\", r"\midrule"]
+    for run, name, lb in ZS:
+        path = os.path.join(results, run, "day_sums.npz")
+        if not os.path.exists(path):
+            continue
+        p = json.load(open(os.path.join(results, run, "metrics.json")))["populations"]["all"]
+        d, lo, hi = stats.paired_diff(stats.load(path), st, "all", 12)
+        rows.append(f"{name} & {lb} & {p['mae_h3']:.2f} & {p['mae_h6']:.2f} & {p['mae_h12']:.2f} & "
+                    f"{d:.2f} [{lo:.2f}, {hi:.2f}] \\\\")
+    g = json.load(open(os.path.join(results, ref, "metrics.json")))["populations"]["all"]
+    rows += [r"\midrule", f"Graph WaveNet (trained) & 1 h & {g['mae_h3']:.2f} & {g['mae_h6']:.2f} & {g['mae_h12']:.2f} & -- \\\\"]
+    return "\n".join(rows + [r"\bottomrule", r"\end{tabular}", ""])
+
+
 def run(report: str, results: str, ds: str) -> list[str]:
     rs = runs(results, ds)
     if not rs:
@@ -50,7 +75,10 @@ def run(report: str, results: str, ds: str) -> list[str]:
     out = os.path.join("reports", report, "tables")
     os.makedirs(out, exist_ok=True)
     written = []
-    for name, text in ((f"main_{ds}.tex", main_table(rs)), (f"populations_{ds}.tex", population_table(rs))):
+    tables = [(f"main_{ds}.tex", main_table(rs)), (f"populations_{ds}.tex", population_table(rs))]
+    if ds == "metr_la" and os.path.exists(os.path.join(results, "gwn-L12-f100-s651", "day_sums.npz")):
+        tables.append(("zeroshot_gap_metr_la.tex", gap_table(results)))
+    for name, text in tables:
         with open(os.path.join(out, name), "w") as f:
             f.write(text)
         written.append(os.path.join(out, name))
