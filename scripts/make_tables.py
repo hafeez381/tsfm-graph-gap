@@ -68,6 +68,47 @@ def gap_table(results: str, ref: str = "gwn-L12-f100-s651") -> str:
     return "\n".join(rows + [r"\bottomrule", r"\end{tabular}", ""])
 
 
+def _m(results, run):
+    return json.load(open(os.path.join(results, run, "metrics.json")))["populations"]
+
+
+def baseline_table(results: str) -> str:
+    """Naive floors and Graph WaveNet at each training fraction: test MAE at 15/30/60 min."""
+    rows_in = [("last-value-metr_la", "Last observed value", "--"), ("hist-avg-metr_la", "Historical average", "--"),
+               ("gwn-L12-f100-s651", "Graph WaveNet", "100\\%"), ("gwn-L12-f25-s651", "Graph WaveNet", "25\\%"),
+               ("gwn-L12-f5-s651", "Graph WaveNet", "5\\%")]
+    rows = [r"\begin{tabular}{llrrr}", r"\toprule", r"Model & Training data & 15 min & 30 min & 60 min \\", r"\midrule"]
+    for run, name, frac in rows_in:
+        p = _m(results, run)["all"]
+        rows.append(f"{name} & {frac} & {p['mae_h3']:.2f} & {p['mae_h6']:.2f} & {p['mae_h12']:.2f} \\\\")
+    return "\n".join(rows + [r"\bottomrule", r"\end{tabular}", ""])
+
+
+def adapter_table(results: str, matrix: str = "adapter-matrix-bolt-L12", frac: int = 100) -> str:
+    """60-min test MAE per population for zero-shot Bolt and the three adapters, with G against Graph WaveNet."""
+    pops = ["all", "onset", "steady", "graph_hi", "graph_lo"]
+    st = stats.load(os.path.join(results, f"gwn-L12-f{frac}-s651", "day_sums.npz"))
+    k = st["populations"].index("all")
+    st = {"days": st["days"], "populations": ["all"], "abs": st["abs"][k:k+1], "sq": st["sq"][k:k+1], "cnt": st["cnt"][k:k+1]}
+    def only_all(path):
+        d = stats.load(path); i = d["populations"].index("all")
+        return {"days": d["days"], "populations": ["all"], "abs": d["abs"][i:i+1], "sq": d["sq"][i:i+1], "cnt": d["cnt"][i:i+1]}
+    zs = only_all(os.path.join(results, matrix, "bolt-zs-L12", "day_sums.npz"))
+    rows = [r"\begin{tabular}{lrrrrrr}", r"\toprule",
+            r"Model & All & Onset & Steady & Graph-hi & Graph-lo & $G$ (95\% interval) \\", r"\midrule"]
+    for run, name in (("bolt-zs-L12", "Zero-shot Chronos-Bolt"), (f"mlp-bolt-L12-f{frac}-s651", "MLP adapter"),
+                      (f"gat-bolt-L12-f{frac}-s651", "GAT adapter"), (f"full-bolt-L12-f{frac}-s651", "Full-attention adapter")):
+        m = _m(os.path.join(results, matrix), run)
+        cells = " & ".join(f"{m[p]['mae_h12']:.2f}" for p in pops)
+        if run.startswith("bolt-zs"):
+            g = "0"
+        else:
+            r = stats.gap_closure(zs, only_all(os.path.join(results, matrix, run, "day_sums.npz")), st, "all", 12)
+            g = f"{r['G']:.2f} [{r['lo']:.2f}, {r['hi']:.2f}]"
+        rows.append(f"{name} & {cells} & {g} \\\\")
+    return "\n".join(rows + [r"\bottomrule", r"\end{tabular}", ""])
+
+
 def run(report: str, results: str, ds: str) -> list[str]:
     rs = runs(results, ds)
     if not rs:
@@ -78,6 +119,10 @@ def run(report: str, results: str, ds: str) -> list[str]:
     tables = [(f"main_{ds}.tex", main_table(rs)), (f"populations_{ds}.tex", population_table(rs))]
     if ds == "metr_la" and os.path.exists(os.path.join(results, "gwn-L12-f100-s651", "day_sums.npz")):
         tables.append(("zeroshot_gap_metr_la.tex", gap_table(results)))
+    if ds == "metr_la" and os.path.exists(os.path.join(results, "gwn-L12-f5-s651", "metrics.json")):
+        tables.append(("baselines_metr_la.tex", baseline_table(results)))
+    if ds == "metr_la" and os.path.exists(os.path.join(results, "adapter-matrix-bolt-L12")):
+        tables.append(("adapters_metr_la.tex", adapter_table(results)))
     for name, text in tables:
         with open(os.path.join(out, name), "w") as f:
             f.write(text)
