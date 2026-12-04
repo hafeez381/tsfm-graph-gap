@@ -40,94 +40,94 @@
 
 \section{Introduction}\label{sec:intro}
 
-A road sensor network records a speed matrix $X \in \mathbb{R}^{N \times T}$ over $N$ sensors and $T$ five-minute steps, and forecasting asks for the next $H$ readings $\vec{y}_i \in \mathbb{R}^{H}$ of each sensor $i$ from the last $L$ readings of the network. A time-series foundation model (TSFM) such as Chronos~\citep{ansari2024chronoslearninglanguagetime} or TimesFM~\citep{das2024decoderonlyfoundationmodeltimeseries} is pretrained on many series and forecasts a new series with no training, but it reads each series on its own, so it estimates
-\begin{equation*}
-  p\big(\vec{y}_i \mid \vec{x}_i\big) \quad \text{rather than} \quad p\big(\vec{y}_i \mid \{\vec{x}_j\}_{j \in \mathcal{N}(i)+i}\big),
-\end{equation*}
-where $\vec{x}_i \in \mathbb{R}^{L}$ is the lookback of sensor $i$ and $\mathcal{N}(i)$ are its road neighbours. A slowdown at one sensor reaches its neighbours minutes later, so the second distribution holds information the first cannot use. Spatio-temporal graph neural networks (STGNNs) such as Graph WaveNet~\citep{wu2019graphwavenetdeepspatialtemporal} condition on the neighbours through the road graph but are trained from scratch on each network. Zero-shot Chronos-2~\citep{ansari2025chronos2univariateuniversalforecasting} leads a ten-dataset transport benchmark everywhere except METR-LA, where its 60-minute mean absolute error is 4.72 mph against 3.53 mph for Graph WaveNet~\citep{yanespulido2026timeseriesfoundationmodels,wu2019graphwavenetdeepspatialtemporal}.
+A time-series foundation model (TSFM) such as Chronos~\citep{ansari2024chronoslearninglanguagetime} or TimesFM~\citep{das2024decoderonlyfoundationmodeltimeseries} forecasts a new series with no training, but reads each series on its own. On a road network it therefore estimates $p\big(\vec{y}_i \mid \vec{x}_i\big)$ instead of $p\big(\vec{y}_i \mid \{\vec{x}_j\}_{j \in \mathcal{N}(i)+i}\big)$, where $\vec{x}_i \in \mathbb{R}^{L}$ holds the last $L$ speeds of sensor $i$, $\vec{y}_i \in \mathbb{R}^{H}$ the next $H$, and $\mathcal{N}(i)+i = \mathcal{N}(i) \cup \{i\}$ adds its road neighbours. A slowdown reaches neighbouring sensors minutes apart, so the neighbours carry information a TSFM cannot use. Spatio-temporal graph neural networks (STGNNs) such as Graph WaveNet~\citep{wu2019graphwavenetdeepspatialtemporal} use it but are trained from scratch on each network. On METR-LA, zero-shot Chronos-2~\citep{ansari2025chronos2univariateuniversalforecasting} has a 60-minute mean absolute error (MAE) of 4.72 mph against 3.53 mph for Graph WaveNet~\citep{yanespulido2026timeseriesfoundationmodels}.
 
-We train a graph attention network (GAT)~\citep{veličković2018graphattentionnetworks} on the cached outputs of a frozen TSFM, as a correction to its zero-shot forecast that mixes the encoder's embeddings across road neighbours (\Cref{sec:setup}). A multilayer perceptron (MLP) adapter that reads no neighbour and a full-attention adapter that reads every sensor without the graph separate the road graph from the extra trained layer. We ask how large the gap between a zero-shot TSFM and an STGNN is on METR-LA and PeMS-Bay, and whether it concentrates in the windows and sensors where neighbours carry information (\Cref{sec:results-gap}). We ask how much of that gap the GAT adapter closes, and whether the gain comes from the road graph or from the trained layers (\Cref{sec:results-adapters}). We further ask how the adapter compares with an STGNN and with full fine-tuning when all three are trained on 5\% to 100\% of the training data. Finally, we ask whether its error rises less than the STGNN's when sensors drop out or graph edges are removed at test time (\Cref{sec:remaining}).
+We train a graph attention network (GAT)~\citep{veličković2018graphattentionnetworks} adapter on the cached outputs of a frozen TSFM to correct its forecast from the embeddings of road neighbours (\Cref{sec:setup}). An MLP adapter that reads no neighbour and a full-attention adapter that ignores the graph are the controls. Throughout, we ask what reading the road graph adds to a frozen TSFM. We study how large the gap between a zero-shot TSFM and an STGNN is on METR-LA and PeMS-Bay and whether it concentrates where neighbours carry information (\Cref{sec:results-gap}), and how much of it the GAT adapter closes and whether that gain comes from the road graph or the trained layers (\Cref{sec:results-adapters}). We also study how the adapter compares with an STGNN and with full fine-tuning when all are trained on 5\% to 100\% of the training data (\Cref{sec:results-adapters,sec:remaining}), and whether its error rises less than the STGNN's when sensors drop out or edges are removed at test time (\Cref{sec:remaining}).
 
 \section{Related Work}\label{sec:related}
 
-The adapter $\phi$, which maps the frozen-encoder embeddings $\vec{h}_j \in \mathbb{R}^{d}$ of a sensor $i$ and of every $j \in \mathcal{N}(i)$ to a correction in $\mathbb{R}^{H}$ of the zero-shot forecast $\hat{\vec{y}}^{(0)}_i$, is the component this work adds. Three threads of prior work place it.
+The adapter $\phi$, which corrects the zero-shot forecast of sensor $i$ using the frozen-encoder embeddings of every sensor in $\mathcal{N}(i)+i$ (\Cref{sec:setup}), is the component our work adds.
 
-\paragraph{Spatio-Temporal Graph Networks.} The Diffusion Convolutional Recurrent Neural Network (DCRNN)~\citep{li2018diffusionconvolutionalrecurrentneural} released METR-LA and models traffic as diffusion over a directed road graph, whose Gaussian-kernel edge weights we adopt (\Cref{sec:setup}). Graph WaveNet~\citep{wu2019graphwavenetdeepspatialtemporal} combines graph convolution over this graph and over an adjacency learned from data with dilated causal convolutions in time, and we reproduce it as the reference STGNN. Our full-attention adapter likewise learns which sensors to read from data, so it tests whether the road graph adds anything to $\phi$.
+\paragraph{Spatio-Temporal Graph Networks.} The Diffusion Convolutional Recurrent Neural Network (DCRNN)~\citep{li2018diffusionconvolutionalrecurrentneural} released METR-LA and models traffic as diffusion over a directed road graph, whose Gaussian-kernel edge weights we adopt (\Cref{sec:setup}). Graph WaveNet~\citep{wu2019graphwavenetdeepspatialtemporal} combines graph convolution over this graph and over an adjacency learned from data with dilated causal convolutions in time, and we reproduce it as the reference STGNN. Our full-attention adapter likewise learns which sensors to read from data, so it tests whether the road graph improves $\phi$ beyond attending to every sensor.
 
-\paragraph{Time-Series Foundation Models in Traffic.} Chronos tokenizes scaled values into bins and trains a language model on many series~\citep{ansari2024chronoslearninglanguagetime}, and its patch-based successor Chronos-Bolt is our main encoder. TimesFM is a decoder-only model over patches of 32 readings~\citep{das2024decoderonlyfoundationmodeltimeseries} and is our second encoder. Chronos-2 adds group attention across the series of one input~\citep{ansari2025chronos2univariateuniversalforecasting}, so it reads other sensors but learns their relations without the road graph. Zero-shot TSFMs beat trained single-sensor models on traffic flow in a study that excluded spatial models~\citep{Li_2026}, which leaves open the METR-LA gap to STGNNs that $\phi$ targets (\Cref{sec:results-gap}).
+\paragraph{Time-Series Foundation Models in Traffic.} Chronos tokenises scaled values into bins and trains a language model on many series~\citep{ansari2024chronoslearninglanguagetime}, and its patch-based successor Chronos-Bolt is our main encoder. TimesFM is a decoder-only model over patches of 32 readings~\citep{das2024decoderonlyfoundationmodeltimeseries} and is our second encoder. Chronos-2 adds group attention across the series of one input~\citep{ansari2025chronos2univariateuniversalforecasting}, so it reads other sensors but learns their relations without the road graph. Zero-shot TSFMs beat trained single-sensor models on traffic flow in a study that excluded spatial models~\citep{Li_2026}, so the METR-LA gap to STGNNs is still open (\Cref{sec:results-gap}).
 
-\paragraph{Spatial Modules on Pretrained Models.} Graph attention networks~\citep{veličković2018graphattentionnetworks} weight each neighbour by a learned score, and $\phi$ uses one multi-head GAT layer over $\mathcal{N}(i)+i$. ST-LLM~\citep{liu2024spatialtemporallargelanguagemodel} and GATGPT~\citep{chen2023gatgptpretrainedlargelanguage} add spatial modules to partially frozen language models for traffic prediction and imputation, and GAS-PFN~\citep{natter2026gaspfngraphawarespatiotemporalpriordata} pretrains a new graph-aware model for zero-shot traffic forecasting. CoRA~\citep{cheng2026coraboostingtimeseries} is closest to our design, since it trains an adapter on a TSFM's representations and forecast, but it learns correlations between channels from data and reports no STGNN baselines. Our adapter instead keeps an off-the-shelf TSFM frozen, reads the road graph, and is compared with an STGNN. PatchTST~\citep{nie2023timeseriesworth64}, a Transformer over patches with no pretraining, serves as the trained single-series baseline.
+\paragraph{Spatial Modules on Pretrained Models.} Graph attention networks~\citep{veličković2018graphattentionnetworks} weight each neighbour by a learned score, and $\phi$ uses one multi-head GAT layer over $\mathcal{N}(i)+i$. ST-LLM~\citep{liu2024spatialtemporallargelanguagemodel} and GATGPT~\citep{chen2023gatgptpretrainedlargelanguage} add spatial modules to partially frozen language models for traffic prediction and imputation, and GAS-PFN~\citep{natter2026gaspfngraphawarespatiotemporalpriordata} pretrains a new graph-aware model for zero-shot traffic forecasting. CoRA~\citep{cheng2026coraboostingtimeseries} is closest to our design, since it trains an adapter on a TSFM's representations and forecast, but it learns correlations between channels from data and reports no STGNN baselines. Our adapter keeps the TSFM frozen and reads the road graph, and we compare it with an STGNN. PatchTST~\citep{nie2023timeseriesworth64}, a Transformer over patches with no pretraining, is our trained single-series baseline.
 
 \section{Methodology}\label{sec:method}
 \subsection{Problem Setup}\label{sec:setup}
 
-\paragraph{Task and graph.} The speeds form a matrix $X \in \mathbb{R}^{N \times T}$ with entries $x_{i,t}$ and an observation mask $M \in \{0,1\}^{N \times T}$. A window is named by its last lookback step $t$. From the lookback $\vec{x}_i^{(t)} = (x_{i,t-L+1}, \dots, x_{i,t}) \in \mathbb{R}^{L}$ a model forecasts $\vec{y}_i^{(t)} = (x_{i,t+1}, \dots, x_{i,t+H}) \in \mathbb{R}^{H}$, with $H = 12$ and $L = 12$ (one hour) unless stated. The adjacency matrix $A \in \mathbb{R}^{N \times N}$ holds the weight $A_{ij} = \exp(-d_{ij}^2/\sigma^2)$ of the edge from sensor $i$ to sensor $j$ when it is at least 0.1, and 0 otherwise, where $d_{ij}$ is the road distance from $i$ to $j$ and $\sigma$ the standard deviation of all finite distances~\citep{li2018diffusionconvolutionalrecurrentneural}. The adapter reads $\mathcal{N}(i) = \mathcal{N}_I(i) \cup \mathcal{N}_O(i)$, the in- and out-neighbours of $i$, since congestion travels upstream as well as downstream.
+\paragraph{Task and graph.} The speeds of $N$ sensors over $T$ five-minute steps form a matrix $X \in \mathbb{R}^{N \times T}$ with entries $x_{i,t}$, some of them missing. A window is named by its last lookback step $t$. From the lookback $\vec{x}_i^{(t)} = (x_{i,t-L+1}, \dots, x_{i,t}) \in \mathbb{R}^{L}$ a model forecasts $\vec{y}_i^{(t)} = (x_{i,t+1}, \dots, x_{i,t+H}) \in \mathbb{R}^{H}$, with $H = 12$ and $L = 12$ (one hour) unless stated. The adjacency matrix $A \in \mathbb{R}^{N \times N}$ has $A_{ii} = 0$ and, for $i \ne j$, the edge weight $A_{ij} = \exp(-\delta_{ij}^2/\sigma^2)$ when it is at least 0.1 and 0 otherwise, where $\delta_{ij}$ is the road distance from sensor $i$ to sensor $j$ and $\sigma$ the standard deviation of all finite distances~\citep{li2018diffusionconvolutionalrecurrentneural}. The adapter reads $\mathcal{N}(i) = \mathcal{N}_I(i) \cup \mathcal{N}_O(i)$, the in- and out-neighbours of $i$, since congestion travels upstream as well as downstream.
 
-\paragraph{Adapter.} The frozen encoder gives the zero-shot forecast $\hat{\vec{y}}^{(0)}_i \in \mathbb{R}^{H}$ and a pooled embedding $\vec{h}_i \in \mathbb{R}^{d}$ for each sensor window. The adapter projects it to $\vec{z}_i = W_p \vec{h}_i + \vec{b}_p \in \mathbb{R}^{m}$, with a learned matrix $W_p \in \mathbb{R}^{m \times d}$ and bias $\vec{b}_p$. A multi-head GAT layer mixes the $\vec{z}_j$ over $j \in \mathcal{N}(i)+i$ into $\vec{u}_i' \in \mathbb{R}^{m}$, and the adapter outputs
+\paragraph{Adapter.} The frozen encoder gives the zero-shot forecast $\hat{\vec{y}}^{(0)}_i \in \mathbb{R}^{H}$ and a pooled embedding $\vec{h}_i \in \mathbb{R}^{d}$ for each sensor window. The adapter projects it to $\vec{z}_i = W_p \vec{h}_i + \vec{b}_p \in \mathbb{R}^{m}$ of adapter width $m$, with a learned matrix $W_p \in \mathbb{R}^{m \times d}$ and bias $\vec{b}_p \in \mathbb{R}^{m}$. A GAT layer with $K = 4$ heads mixes the $\vec{z}_j$ over $j \in \mathcal{N}(i)+i$. Head $k$ has a learned matrix $W^{k} \in \mathbb{R}^{(m/K) \times m}$ and vectors $\vec{a}_1^{k}, \vec{a}_2^{k} \in \mathbb{R}^{m/K}$, and the head outputs are concatenated ($\Vert$) into $\vec{u}_i \in \mathbb{R}^{m}$,
+\begin{gather*}
+  \alpha_{ij}^{k} = \operatorname{softmax}_{j \in \mathcal{N}(i)+i} \operatorname{LeakyReLU}\big(\vec{a}_1^{k\top} W^{k} \vec{z}_i + \vec{a}_2^{k\top} W^{k} \vec{z}_j\big), \\
+  \vec{u}_i = \big\Vert_{k=1}^{K} \operatorname{ELU}\Big(\sum_{j \in \mathcal{N}(i)+i} \alpha_{ij}^{k}\, W^{k} \vec{z}_j\Big).
+\end{gather*}
+The adapter $\phi$ then outputs
 \begin{equation*}
-  \hat{\vec{y}}_i = \hat{\vec{y}}^{(0)}_i + s_i \big( W_g \vec{u}_i' + \vec{b}_g \big),
+  \phi\big(\hat{\vec{y}}^{(0)}_i, s_i, \{\vec{h}_j\}_{j \in \mathcal{N}(i)+i}\big) = \hat{\vec{y}}_i = \hat{\vec{y}}^{(0)}_i + s_i \big( W_g \vec{u}_i + \vec{b}_g \big) \in \mathbb{R}^{H},
 \end{equation*}
-where $s_i > 0$ is the mean absolute value of the observed lookback in mph and $W_g \in \mathbb{R}^{H \times m}$, $\vec{b}_g \in \mathbb{R}^{H}$ start at zero, so training starts from the zero-shot model. With $d = 512$, adapter width $m = 64$ and four heads, the adapter trains $dm + m + m^2 + 2m + Hm + H = 37{,}836$ parameters. The MLP adapter replaces $\mathcal{N}(i)+i$ by $\{i\}$ and the full-attention adapter by all $N$ sensors.
+where $s_i > 0$ is the mean absolute value of the observed lookback in mph and $W_g \in \mathbb{R}^{H \times m}$, $\vec{b}_g \in \mathbb{R}^{H}$ start at zero, so training starts from the zero-shot model. With $d = 512$ and $m = 64$, the adapter trains $(dm + m) + m^2 + 2m + (Hm + H) = 37{,}836$ parameters in $(W_p, \vec{b}_p)$, the $W^{k}$, the $(\vec{a}_1^{k}, \vec{a}_2^{k})$ and $(W_g, \vec{b}_g)$. The MLP adapter replaces $\mathcal{N}(i)+i$ by $\{i\}$ and the full-attention adapter by all $N$ sensors.
 
-\paragraph{Populations and gap closure.} An average over all windows is dominated by steady traffic, so every metric is also reported on populations fixed before training. A window is an \emph{onset} window for sensor $i$ when its observed lookback stays at or above $0.6\, v_i$ and an observed target falls below it, with $v_i$ the 85th percentile of the sensor's training speeds. A \emph{steady} window keeps every observed reading within 10\% of the lookback mean. The graph dependence $\Gamma_i = (E_i^{\text{self}} - E_i^{\text{nbr}})/E_i^{\text{self}}$ compares the validation errors of ridge regressions on the lookback of sensor $i$ alone and on the lookbacks of $\mathcal{N}(i)+i$, and graph-hi and graph-lo are the top and bottom thirds of sensors by $\Gamma_i$. With the mean absolute errors $E_{\text{zs}}$, $E_{\text{ad}}$ and $E_{\text{st}}$ of the zero-shot model, the adapter and the STGNN, the gap closure $G = (E_{\text{zs}} - E_{\text{ad}})/(E_{\text{zs}} - E_{\text{st}})$ is 0 when the adapter adds nothing and 1 when it matches the STGNN.
+\paragraph{Populations and gap closure.} An average over all windows is dominated by steady traffic, so every metric is also reported on populations fixed before training. A window is an \emph{onset} window for sensor $i$ when its observed lookback stays at or above $0.6\, v_i$ and an observed target falls below it, with the free-flow speed $v_i$ the 85th percentile of the sensor's training speeds. A \emph{steady} window keeps every observed reading within 10\% of the lookback mean. The graph dependence $\Gamma_i = (E_i^{\text{self}} - E_i^{\text{nbr}})/E_i^{\text{self}}$ compares the validation MAEs over all twelve horizons ($E_i^{\text{self}} > 0$) of ridge regressions on the lookback of sensor $i$ alone and on the lookbacks of $\mathcal{N}(i)+i$. Graph-hi and graph-lo are the top and bottom thirds of sensors by $\Gamma_i$. With the mean absolute errors $E_{\text{zs}}$, $E_{\text{ad}}$ and $E_{\text{st}}$ of the zero-shot model, the adapter and the STGNN, the gap closure $G = (E_{\text{zs}} - E_{\text{ad}})/(E_{\text{zs}} - E_{\text{st}})$ is defined when $E_{\text{zs}} > E_{\text{st}}$, and is 0 when the adapter adds nothing and 1 when it matches the STGNN.
 
-\paragraph{Predictions.} Before training any adapter we made five predictions at 60 minutes. We predicted that the zero-shot gap grows with horizon and concentrates on onset windows and graph-hi sensors, that the GAT adapter reaches $G \ge 0.5$, and that its gain over the MLP adapter is larger on onset than on steady windows. We also predicted that with 5\% of the training data it beats Graph WaveNet trained on the same 5\%, and that its error rises less than Graph WaveNet's when 25\% of sensors drop out.
+\paragraph{Predictions.} Before training any adapter we predicted, at 60 minutes, that the zero-shot gap grows with horizon and concentrates on onset windows and graph-hi sensors, and that the GAT adapter reaches $G \ge 0.5$ and gains more over the MLP adapter on onset than on steady windows. We also predicted that with 5\% of the training data it beats Graph WaveNet trained on the same 5\%, and that its error rises less when 25\% of sensors drop out.
 \subsection{Data, Metrics and Statistics}\label{sec:method-data}
 
-\paragraph{Data and splits.} METR-LA holds speeds in mph from $N = 207$ loop detectors in Los Angeles every five minutes from March to June 2012 ($T = 34{,}272$)~\citep{li2018diffusionconvolutionalrecurrentneural}. 8.11\% of readings are missing, mostly in network-wide outages, since 6.27\% of steps have every sensor missing. The graph has 1,515 directed edges and the median $\mathcal{N}(i)+i$ holds 15 sensors. The series is split chronologically into 70\%, 10\% and 20\% (83.3, 11.9 and 23.8 days), and every split keeps only windows with 288 steps of history, so all models are scored on the same 6,843 test windows. A training fraction $f \in \{5\%, 25\%, 100\%\}$ keeps the most recent $\lfloor f\, n_{\text{train}} \rfloor$ of the $n_{\text{train}}$ training windows (4.11 days at 5\%), since a random subset would expose the weekly pattern of all four months.
+\paragraph{Data and splits.} METR-LA holds speeds in mph from $N = 207$ loop detectors in Los Angeles every five minutes from March to June 2012 ($T = 34{,}272$)~\citep{li2018diffusionconvolutionalrecurrentneural}. 8.11\% of readings are missing, mostly in network-wide outages, since 6.27\% of steps have every sensor missing. The graph has 1,515 directed edges and the median $\mathcal{N}(i)+i$ holds 15 sensors (Appendix~\ref{app:method}, \Cref{tab:app-data}). The series is split chronologically into 70\%, 10\% and 20\% (83.3, 11.9 and 23.8 days), and every split keeps only windows with 288 steps of history, so all models are scored on the same 6,843 test windows. A training fraction $f \in \{5\%, 25\%, 100\%\}$ keeps the most recent $\lfloor f\, n_{\text{train}} \rfloor$ of the $n_{\text{train}}$ training windows (4.11 days at 5\%), since a random subset would expose the weekly pattern of all four months. PeMS-Bay (325 sensors in the San Francisco Bay Area, January to May 2017)~\citep{li2018diffusionconvolutionalrecurrentneural} will follow the same protocol.
 
-\paragraph{Metrics and statistics.} The mean absolute error (MAE) and root mean squared error (RMSE) are taken over the set $\Omega$ of (window, sensor, horizon) triples with an observed target and at least one observed reading in the one-hour lookback, at 15, 30 and 60 minutes. This condition removes 9.65\% of test sensor windows but 0.84\% of observed test targets, because most outages outlast the horizon. Windows five minutes apart share eleven of their twelve lookback readings, so every difference between two models carries a 95\% interval from a paired bootstrap over the 24 test days (1,000 draws, the same draw for both models). All runs use one seed, so these intervals cover variation across test days only. Free-flow speeds, the historical average and the ridge fits behind $\Gamma_i$ use training steps only, and no setting was chosen on test.
+\paragraph{Metrics and statistics.} The MAE and root mean squared error (RMSE) are taken over the (window, sensor, horizon) triples with an observed target and at least one observed reading in the one-hour lookback, at 15, 30 and 60 minutes (RMSE in Appendix~\ref{app:gap}, \Cref{tab:app-rmse}). This condition removes 9.65\% of test sensor windows but 0.84\% of observed test targets, because most outages outlast the horizon. Windows five minutes apart share eleven of their twelve lookback readings, so every difference between two models carries a 95\% interval from a paired bootstrap over the 24 test days (1,000 draws, the same draw for both models). No setting was tuned on the test set.
 \subsection{Encoders, Adapter Training and Baselines}\label{sec:method-models}
 
-\paragraph{Frozen encoders.} The main encoder is Chronos-Bolt Small, whose embedding $\vec{h}_i$ is the mean of the encoder states over the observed input patches and its register token. TimesFM 2.5 is a second encoder, with $\vec{h}_i$ taken from its last layer at the last input patch and reduced from 1,280 to $d = 512$ dimensions by a principal component analysis fitted on 200,000 training windows. Each encoder runs once over every window, and its forecasts and embeddings are cached, at $L = 12$ and $L = 288$.
+\paragraph{Frozen encoders.} The main encoder is Chronos-Bolt Small~\citep{ansari2024chronoslearninglanguagetime}, whose embedding $\vec{h}_i$ is the mean of the encoder states over the observed input patches and its register token. TimesFM 2.5~\citep{das2024decoderonlyfoundationmodeltimeseries} is a second encoder, with $\vec{h}_i$ taken from its last layer at the last input patch and reduced from 1,280 to $d = 512$ dimensions by PCA fitted on 200,000 training sensor windows. Each encoder runs once over every window, and its forecasts and embeddings are cached at $L = 12$ for both encoders and at $L = 288$ for Chronos-Bolt, while TimesFM 2.5 at $L = 288$ is scored zero-shot only. Chronos-2 forecasts all 207 sensors of a window as one group and is evaluated zero-shot only.
 
-\paragraph{Adapter training.} The adapter minimises the masked mean absolute error over all twelve horizons with Adam (learning rate $10^{-3}$), on batches of 32 windows that each hold all 207 sensors. Validation runs every 200 steps, training stops after 10 validations without improvement or at 20,000 steps, and the checkpoint with the lowest validation MAE is kept.
+\paragraph{Adapter training.} The adapter minimises the masked mean absolute error over all twelve horizons with Adam~\citep{kingma2017adammethodstochasticoptimization} (learning rate $10^{-3}$), on batches of 32 windows that each hold all 207 sensors. Validation runs every 200 steps, training stops after 10 validations without improvement or at 20,000 steps, and the checkpoint with the lowest validation MAE is kept.
 
-\paragraph{Baselines.} The naive floors are the last observed value and the historical average per sensor and five-minute slot of the week. Graph WaveNet has 8 layers, a hidden width of 32 and learned node embeddings of size 10. It reads the z-scored, forward-filled speeds and the time of day, and is trained with Adam (learning rate $10^{-3}$, weight decay $10^{-4}$, batch 64) on the masked MAE for at most 100 epochs with early stopping after 20. PatchTST and full fine-tuning of Chronos-Bolt use the same splits, fractions and scorer (\Cref{sec:remaining}).
+\paragraph{Baselines.} The naive floors are the last observed value and the historical average per sensor and five-minute slot of the week. Graph WaveNet, in the Torch Spatiotemporal implementation~\citep{Cini_Torch_Spatiotemporal_2022}, has 8 layers, a hidden width of 32 and learned node embeddings of size 10. It reads the z-scored, forward-filled speeds and the time of day, and is trained with Adam (learning rate $10^{-3}$, weight decay $10^{-4}$, batch 64) on the masked MAE for at most 100 epochs with early stopping after 20. PatchTST and full fine-tuning of Chronos-Bolt use the same splits, fractions and scorer (\Cref{sec:remaining}).
 
 \section{Preliminary Results}\label{sec:results}
 \subsection{Naive Floors and Graph WaveNet}\label{sec:results-floors}
 
 \begin{table}[t]
   \centering\small
-  \caption{Test MAE in mph on METR-LA at 15, 30 and 60 minutes. Zero-shot encoders read a one-hour or one-day lookback, and Graph WaveNet is trained on 100\%, 25\% or 5\% of the training windows. The gap is a zero-shot model's 60-minute MAE minus that of Graph WaveNet at 100\%, with a 95\% paired day-bootstrap interval. One seed.}
+  \caption{Test MAE in mph on METR-LA. The gap is a zero-shot model's 60-minute MAE minus that of Graph WaveNet trained on 100\% of the training windows, with a 95\% paired day-bootstrap interval. The lookback $L$ is in five-minute steps, so $L = 12$ is one hour and $L = 288$ one day.}
   \label{tab:main}
-  \begin{tabular}{llrrrr}
+\begin{tabular}{llrrrr}
 \toprule
-Model & Lookback & 15 min & 30 min & 60 min & Gap at 60 min (95\% interval) \\
+Model & $L$ & 15 minutes & 30 minutes & 60 minutes & Gap (95\% interval) \\
 \midrule
 Last observed value & -- & 3.48 & 4.17 & 5.34 & -- \\
 Historical average & -- & 4.19 & 4.19 & 4.19 & -- \\
 \midrule
-Chronos-Bolt & 1 h & 3.32 & 4.27 & 5.93 & 2.35 [2.01, 2.64] \\
-Chronos-Bolt & 1 d & 3.21 & 3.92 & 5.01 & 1.42 [1.18, 1.63] \\
-TimesFM 2.5 & 1 h & 3.36 & 4.14 & 5.40 & 1.82 [1.51, 2.08] \\
-TimesFM 2.5 & 1 d & 3.09 & 3.70 & 4.53 & 0.94 [0.76, 1.13] \\
-Chronos-2 & 1 h & 3.25 & 4.07 & 5.64 & 2.05 [1.73, 2.33] \\
-Chronos-2 & 1 d & 3.00 & 3.64 & 4.67 & 1.08 [0.89, 1.26] \\
+Chronos-Bolt & 12 & 3.32 & 4.27 & 5.93 & 2.35 [2.01, 2.64] \\
+Chronos-Bolt & 288 & 3.21 & 3.92 & 5.01 & 1.42 [1.18, 1.63] \\
+TimesFM 2.5 & 12 & 3.36 & 4.14 & 5.40 & 1.82 [1.51, 2.08] \\
+TimesFM 2.5 & 288 & 3.09 & 3.70 & 4.53 & 0.94 [0.76, 1.13] \\
+Chronos-2 & 12 & 3.25 & 4.07 & 5.64 & 2.05 [1.73, 2.33] \\
+Chronos-2 & 288 & 3.00 & 3.64 & 4.67 & 1.08 [0.89, 1.26] \\
 \midrule
-Graph WaveNet, 100\% & 1 h & 2.72 & 3.12 & 3.59 & -- \\
-Graph WaveNet, 25\% & 1 h & 2.80 & 3.25 & 3.79 & -- \\
-Graph WaveNet, 5\% & 1 h & 2.95 & 3.52 & 4.31 & -- \\
+Graph WaveNet, 100\% & 12 & 2.72 & 3.12 & 3.59 & -- \\
+Graph WaveNet, 25\% & 12 & 2.80 & 3.25 & 3.79 & -- \\
+Graph WaveNet, 5\% & 12 & 2.95 & 3.52 & 4.31 & -- \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{Our Graph WaveNet reproduces the published errors.} The published METR-LA test MAE is 2.69, 3.07 and 3.53 mph at 15, 30 and 60 minutes~\citep{wu2019graphwavenetdeepspatialtemporal}. Our run reached 2.72, 3.12 and 3.59 mph (\Cref{tab:main}), within our 10\% tolerance at every horizon. With 5\% of the training windows (4.11 days) its 60-minute test MAE rose by 0.72 mph to 4.31 mph, because it is fitted on 20 times fewer windows, and it remained below both floors.
+\paragraph{Our Graph WaveNet reproduces the published errors.} The published METR-LA test MAE is 2.69, 3.07 and 3.53 mph at 15, 30 and 60 minutes~\citep{wu2019graphwavenetdeepspatialtemporal}. Our run reached 2.72, 3.12 and 3.59 mph (\Cref{tab:main}), within 10\% at every horizon. With 5\% of the training windows (4.11 days) its 60-minute test MAE rose by 0.73 mph to 4.31 mph, still below both floors.
 
-\paragraph{The floors cross between 30 and 60 minutes.} Repeating the last observed value should degrade with horizon, while the historical average per slot of the week does not depend on the horizon. The last observed value had the lower test MAE at 15 minutes (3.48 against 4.19 mph for the historical average) and the higher one at 60 minutes (5.34 against 4.19 mph). Traffic an hour ahead follows the weekly profile more closely than the current reading.
-\subsection{Zero-Shot Forecasters and the Gap to Graph WaveNet}\label{sec:results-gap}
+\subsection{Zero-Shot TSFMs and the Gap to Graph WaveNet}\label{sec:results-gap}
 
-\paragraph{Every zero-shot model trails Graph WaveNet, and the gap grows with horizon.} We expected a gap because the TSFMs read one sensor and no calendar, while Graph WaveNet reads the road graph and the time of day~\citep{wu2019graphwavenetdeepspatialtemporal}. The 60-minute gap ranges from 0.94 to 2.35 mph and every interval excludes zero (\Cref{tab:main}). For Chronos-Bolt with a one-hour lookback it rises from 0.60 mph at 15 minutes to 2.35 mph at 60 minutes, as we predicted, because one hour of history shows the current speed but not a slowdown that has not reached the sensor. A one-day lookback lowered every encoder's 60-minute MAE by 0.87 to 0.97 mph relative to a one-hour lookback, but even the best (TimesFM 2.5, 4.53 mph) stayed above the historical average per slot of the week (4.19 mph). Chronos-2 reads all 207 sensors through group attention, yet it was 0.24 mph worse than the univariate TimesFM 2.5 at one hour. The encoders also differ in architecture and pretraining data, so this does not isolate the effect of reading other sensors.
+\paragraph{Every zero-shot model trails Graph WaveNet, and the gap grows with horizon.} We expected a gap because the univariate TSFMs read one sensor and no TSFM reads the calendar, while Graph WaveNet reads the road graph and the time of day~\citep{wu2019graphwavenetdeepspatialtemporal}. The 60-minute gap ranges from 0.94 to 2.35 mph and every interval excludes zero (\Cref{tab:main}). For Chronos-Bolt with a one-hour lookback it rises from 0.59 mph at 15 minutes to 2.35 mph at 60 minutes, as we predicted, because one hour of history shows the current speed but not a slowdown that has not reached the sensor. A one-day lookback lowered every encoder's 60-minute MAE by 0.87 to 0.97 mph. Even the best (TimesFM 2.5, 4.53 mph) stayed above the historical average per slot of the week (4.19 mph, error against horizon in Appendix~\ref{app:gap}, \Cref{fig:app-horizon}). Chronos-2, which reads all 207 sensors, was 0.24 mph worse than the univariate TimesFM 2.5 at one hour, but the two also differ in architecture and pretraining data.
 
-\paragraph{The gap sits on onset windows and graph-dependent sensors.} We predicted that the gap concentrates where neighbours carry information, because a single sensor cannot see a slowdown that is still upstream. Graph WaveNet trained on 5\% of the training windows is the only Graph WaveNet run scored per population so far. Against it, the 60-minute test MAE of zero-shot Chronos-Bolt was 3.99 mph [3.47, 4.45] higher on onset windows and 0.02 mph [$-0.02$, 0.07] lower on steady windows (\Cref{tab:adapters}). On graph-hi sensors the gap was 2.31 mph [2.01, 2.60], against 1.03 mph [0.86, 1.18] on graph-lo sensors. An onset window's lookback is at free flow by definition, so on these windows zero-shot Chronos-Bolt (22.40 mph) was no better than the last observed value (22.22 mph).
+\paragraph{The gap concentrates on onset windows and graph-hi sensors.} We predicted that the gap concentrates where neighbours carry information, because a single sensor cannot see a slowdown that is still upstream. Graph WaveNet trained on 5\% is the only run scored per population so far, since the 100\% and 25\% runs predate the populations (\Cref{sec:remaining}). Against it, the 60-minute test MAE of zero-shot Chronos-Bolt was 3.99 mph [3.47, 4.45] higher on onset windows and 0.02 mph [$-0.02$, 0.07] lower on steady windows (\Cref{tab:adapters}, intervals in Appendix~\ref{app:adapters}, \Cref{tab:app-pairs}). On graph-hi sensors the gap was 2.31 mph [2.01, 2.60], against 1.03 mph [0.86, 1.18] on graph-lo sensors. An onset window's lookback is at free flow by definition, so on these windows zero-shot Chronos-Bolt (22.40 mph) was no better than the last observed value (22.22 mph).
 \subsection{Adapters}\label{sec:results-adapters}
 
 \begin{table}[t]
   \centering\footnotesize
-  \caption{60-minute test MAE in mph on METR-LA per population, for models that read a one-hour lookback. $G$ is the gap closure against Graph WaveNet trained on the same training data (3.59 mph at 100\%), with a 95\% paired day-bootstrap interval. One seed.}
+  \caption{60-minute test MAE in mph on METR-LA per population with $L = 12$ (one hour). $G$ is measured against Graph WaveNet trained on the same fraction, with a 95\% paired day-bootstrap interval.}
   \label{tab:adapters}
-  \begin{tabular}{llrrrrrr}
+\begin{tabular}{llrrrrrr}
 \toprule
 Model & Training data & All & Onset & Steady & Graph-hi & Graph-lo & $G$ (95\% interval) \\
 \midrule
@@ -142,28 +142,170 @@ Graph WaveNet & 5\% & 4.31 & 18.41 & 1.59 & 5.12 & 3.53 & -- \\
 \end{tabular}
 \end{table}
 
-\paragraph{The adapters close a quarter of the gap.} We predicted $G \ge 0.5$ for the GAT adapter, but it closed 0.25 of the 60-minute gap to Graph WaveNet, and the MLP adapter, which reads no neighbour, closed 0.22 (\Cref{tab:adapters}). Most of the gain therefore comes from the trained correction head. The embedding $\vec{h}_i$ does not limit the adapter at this lookback, because a ridge regression on $\vec{h}_i$ recovers the last-hour speed change with $R^2 = 0.999$ on validation windows. The gap that remains is consistent with what no lookback in $\mathcal{N}(i)+i$ holds, a slowdown that has not yet reached any sensor the adapter reads.
+\paragraph{The adapters close a quarter of the gap.} We predicted $G \ge 0.5$ because the GAT adapter reads the neighbour lookbacks behind Graph WaveNet's spatial layers~\citep{wu2019graphwavenetdeepspatialtemporal}. The GAT adapter reached $G = 0.25$ and the MLP adapter, which reads no neighbour, $G = 0.22$ (\Cref{tab:adapters}). Most of the gain therefore comes from the trained layers. The embedding $\vec{h}_i$ carries the recent trend, since a ridge regression on $\vec{h}_i$ recovers the last-hour speed change with $R^2 = 0.999$ on validation windows (Appendix~\ref{app:method}, \Cref{tab:app-probe}), so the embedding retains the trend. The gap that remains is consistent with slowdowns that have not yet reached any sensor in $\mathcal{N}(i)+i$.
 
-\paragraph{The graph's gain falls on onset windows.} We predicted that the GAT adapter's gain over the MLP adapter is larger on onset than on steady windows, because an onset window's own lookback shows free flow and only the neighbours can show the coming slowdown. The GAT adapter's 60-minute test MAE was 0.50 mph [0.43, 0.57] lower than the MLP adapter's on onset windows and 0.04 mph [0.03, 0.05] higher on steady windows, a difference of 0.54 mph [0.46, 0.62]. It was also lower on graph-hi sensors (6.59 against 6.71 mph). Attention without the road graph did as well. The full-attention adapter reached the lowest onset MAE (21.60 against 22.10 mph for the GAT adapter) and $G = 0.26$. On METR-LA at this seed, reading other sensors lowered the onset error, and restricting attention to road edges gave no lower error than attending to every sensor.
+\paragraph{The road graph lowers the error on onset windows.} We predicted that the GAT adapter's gain over the MLP adapter is larger on onset than on steady windows, because an onset window's own lookback shows free flow and only the neighbours can show the coming slowdown. The GAT adapter's 60-minute test MAE was 0.50 mph [0.43, 0.57] lower than the MLP adapter's on onset windows and 0.04 mph [0.03, 0.05] higher on steady windows. Its onset gain therefore exceeds its steady gain by 0.54 mph [0.46, 0.61] (Appendix~\ref{app:adapters}, \Cref{tab:app-pairs}, \Cref{fig:app-adapters}b). It was also lower on graph-hi sensors (6.59 against 6.71 mph for the MLP adapter). The full-attention adapter had a lower onset MAE than the GAT adapter (21.60 against 22.10 mph) and $G = 0.26$. At this seed, reading other sensors lowered the onset error, but restricting attention to road edges did not lower it further.
 
-\paragraph{Graph WaveNet stays ahead with 5\% of the data.} We predicted that with 5\% of the training windows the GAT adapter beats Graph WaveNet trained on the same 5\%, but its 60-minute test MAE was 5.42 mph against 4.31 mph for Graph WaveNet (\Cref{tab:adapters}). From 100\% to 5\% the GAT adapter's MAE rose by 0.06 mph and Graph WaveNet's by 0.72 mph (\Cref{tab:main}). This is consistent with the adapter's 37,836 parameters reaching their lowest validation error within the 4.11 days of the 5\% block, while Graph WaveNet still gains from more data.
+\paragraph{Graph WaveNet stays ahead with 5\% of the data.} We predicted that with 5\% of the training windows the GAT adapter beats Graph WaveNet trained on the same 5\%, because it trains 37,836 parameters on a pretrained encoder. Its 60-minute test MAE was 5.42 mph, against 4.31 mph for Graph WaveNet (\Cref{tab:adapters}). From 100\% to 5\% the GAT adapter's MAE rose by 0.06 mph and Graph WaveNet's by 0.73 mph (\Cref{tab:main}, all adapters and fractions in Appendix~\ref{app:adapters}, \Cref{tab:app-matrix}). This is consistent with the adapter reaching its lowest validation error within the 4.11 days of the 5\% block (training curves in Appendix~\ref{app:adapters}, \Cref{fig:app-adapters}a).
 
 \section{Current Progress and Challenges}\label{sec:progress}
 
 \paragraph{Completed work.} The data pipeline, the masked scorer, the populations and the day bootstrap are complete for METR-LA. Zero-shot Chronos-Bolt, TimesFM 2.5 and Chronos-2 have run at both lookbacks, and Graph WaveNet and the three adapters at all three fractions.
 
-\paragraph{Challenges.} Network-wide outages leave 9.65\% of test sensor windows with no observed lookback, so the scoring set excludes them (\Cref{sec:method-data}). The one-hour lookback is shorter than one input patch of Chronos-Bolt (16 readings) and TimesFM (32 readings), which motivated the one-day caches. Kaggle allows 30 hours of graphics processing unit (GPU) time per account per week, and Graph WaveNet at 100\% took 3.9 hours on one T4 GPU, so the jobs are spread over three accounts. The Graph WaveNet runs at 100\% and 25\% were scored before the population file existed, so the population comparison of \Cref{sec:results-gap} uses the 5\% run.
+\paragraph{Challenges.} Network-wide outages leave many test sensor windows with no observed lookback, so the scoring set excludes them (\Cref{sec:method-data}). A one-hour lookback is shorter than one input patch of Chronos-Bolt (16 readings) or TimesFM (32), which motivated the one-day caches. Kaggle's limit of 30 GPU hours per account per week made us spread the jobs across three accounts.
 
-\paragraph{Limitations.} Every result comes from one training seed, so the intervals cover variation across the 24 test days only. Chronos-2 was pretrained on 2017 California traffic data that likely covers the PeMS-Bay sensors~\citep{ansari2025chronos2univariateuniversalforecasting}, so its PeMS-Bay results will carry that caveat.
+\paragraph{Limitations.} Every result comes from one seed, so the intervals cover variation across test days only. Chronos-2 was pretrained on 2017 California traffic data that likely covers the PeMS-Bay sensors~\citep{ansari2025chronos2univariateuniversalforecasting}.
 
 \section{Future Work}\label{sec:remaining}
 
-The remaining runs complete the second to fourth questions. The three adapters will be trained on the one-day Chronos-Bolt cache and on the TimesFM 2.5 cache, and PatchTST and full fine-tuning of Chronos-Bolt at 5\%, 25\% and 100\% of the training windows. PeMS-Bay will repeat the comparison at full training data. For the fourth question we will mask the lookbacks of 10\%, 25\% and 50\% of sensors and remove 25\% and 50\% of edges at test time over three random draws for the GAT adapter and Graph WaveNet. We will also rescore Graph WaveNet at 100\% per population and train an adapter on a learned adjacency.
+We will train the adapters on the one-day Chronos-Bolt and the TimesFM 2.5 caches, and train PatchTST and fine-tune all of Chronos-Bolt on 5\%, 25\% and 100\% of the training windows. We will also rescore Graph WaveNet at 100\% per population and repeat the comparison on PeMS-Bay. To test robustness, we will mask the lookbacks of 10\%, 25\% and 50\% of sensors and remove 25\% and 50\% of edges at test time for the GAT adapter and Graph WaveNet.
 
 \bibliographystyle{plainnat}
 \bibliography{refs}
 
-\section*{LLM Usage Statement}
-We used Claude (Anthropic), through Claude Code, to write and test code, run analysis scripts, and draft and edit text in this report. The research questions, predictions and experimental design are our own. Every number in the report is read from saved result files by scripts, and we checked the code, the results and the text before submission.
+
+\appendix
+\setcounter{topnumber}{3}\setcounter{totalnumber}{4}\renewcommand{\topfraction}{0.9}\renewcommand{\textfraction}{0.07}\renewcommand{\floatpagefraction}{0.9}
+\section{Methodology: Supplementary Results}\label{app:method}
+
+\paragraph{Dataset statistics.} \Cref{tab:app-data} lists the series, graph and split sizes behind \Cref{sec:method-data}. The one sensor with no neighbour keeps only itself in $\mathcal{N}(i)+i$. Most windows without an observed lookback fall inside network-wide outages, which is why they hold few observed targets.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{METR-LA statistics behind \Cref{sec:method-data}.}
+  \label{tab:app-data}
+\begin{tabular}{lr}
+\toprule
+Quantity & Value \\
+\midrule
+Sensors $N$ and five-minute steps $T$ & 207 and 34{,}272 \\
+Period & 1 March to 27 June 2012 \\
+Missing readings & 8.11\% \\
+Steps with every sensor missing & 6.27\% \\
+Directed edges, excluding self-loops & 1{,}515 \\
+Size of $\mathcal{N}(i)+i$, median (minimum, maximum) & 15 (1, 26) \\
+Sensors with no neighbour & 1 \\
+Training, validation and test days & 83.3, 11.9, 23.8 \\
+Training, validation and test windows & 23{,}691, 3{,}417, 6{,}843 \\
+Training windows at 5\% and 25\% & 1{,}184 and 5{,}922 \\
+Test sensor windows with no observed lookback & 9.65\% \\
+Observed test targets in those windows & 0.84\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Embedding probe.} The claim in \Cref{sec:results-adapters} that $\vec{h}_i$ carries the recent trend rests on \Cref{tab:app-probe}. It gives the validation $R^2$ of ridge regressions from $\vec{h}_i$ to the last-hour speed change, scaled by the sensor's training standard deviation, and to the raw speed level, fitted on 200,000 training and scored on 20,000 validation sensor windows. At a one-hour lookback the change is recovered with $R^2 = 0.999$ against 0.317 for the level. Mean pooling over a one-day lookback reverses the order (0.664 against 0.886), because it averages 19 patch tokens that mostly cover earlier hours, and pooling the last token restores it (0.968).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Validation $R^2$ of ridge probes on the pooled embedding $\vec{h}_i$, with $L$ in five-minute steps.}
+  \label{tab:app-probe}
+\begin{tabular}{lllrr}
+\toprule
+Encoder & $L$ & Pooling & Speed change $R^2$ & Speed level $R^2$ \\
+\midrule
+Chronos-Bolt & 12 & Mean & 0.999 & 0.317 \\
+Chronos-Bolt & 288 & Mean & 0.664 & 0.886 \\
+Chronos-Bolt & 288 & Last token & 0.968 & 0.884 \\
+TimesFM 2.5 & 12 & Last token & 0.730 & 0.293 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Zero-Shot TSFMs and the Gap: Supplementary Results}\label{app:gap}
+
+\paragraph{Error against horizon.} \Cref{fig:app-horizon} extends \Cref{tab:main} to all twelve horizon steps. With a one-hour lookback every zero-shot TSFM tracks the last observed value and exceeds the historical average from 30 or 35 minutes on. Repeating the last value beat the historical average at 30 minutes (4.17 against 4.19 mph) and lost at 35 minutes (4.39 mph), because traffic an hour ahead follows the weekly profile more closely than the current reading. A one-day lookback delays the crossing to 40 to 50 minutes.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics{figures/app_horizon_metr_la.pdf}
+  \caption{Test MAE on METR-LA against horizon for zero-shot TSFMs with (a) a one-hour and (b) a one-day lookback, with the two floors and Graph WaveNet trained on all training windows.}
+  \label{fig:app-horizon}
+\end{figure}
+
+\paragraph{Root mean squared error.} \Cref{tab:app-rmse} ranks the models at 60 minutes as the MAE of \Cref{tab:main} does, except that the historical average (7.84 mph) beats every zero-shot TSFM. Every model's 60-minute RMSE is 1.87--2.04$\times$ its MAE, which is consistent with large errors on onset windows dominating the squared error.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Test RMSE in mph on METR-LA at 15, 30 and 60 minutes for the models of \Cref{tab:main}.}
+  \label{tab:app-rmse}
+\begin{tabular}{llrrr}
+\toprule
+Model & $L$ & 15 minutes & 30 minutes & 60 minutes \\
+\midrule
+Last observed value & -- & 6.36 & 7.98 & 10.28 \\
+Historical average & -- & 7.85 & 7.85 & 7.84 \\
+Chronos-Bolt & 12 & 6.25 & 8.11 & 11.20 \\
+Chronos-Bolt & 288 & 6.19 & 7.77 & 9.83 \\
+TimesFM 2.5 & 12 & 6.68 & 8.46 & 10.81 \\
+TimesFM 2.5 & 288 & 6.02 & 7.39 & 8.87 \\
+Chronos-2 & 12 & 6.20 & 7.93 & 10.75 \\
+Chronos-2 & 288 & 5.97 & 7.46 & 9.40 \\
+Graph WaveNet, 100\% & 12 & 5.20 & 6.25 & 7.32 \\
+Graph WaveNet, 25\% & 12 & 5.39 & 6.54 & 7.72 \\
+Graph WaveNet, 5\% & 12 & 5.59 & 6.94 & 8.55 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Adapters: Supplementary Results}\label{app:adapters}
+
+\paragraph{All adapters at every training fraction.} In \Cref{tab:app-matrix}, the full version of \Cref{tab:adapters}, the three adapters stay within 5.33 to 5.43 mph at 60 minutes from 5\% to 100\% of the training windows. The GAT adapter's onset advantage over the MLP adapter shrinks with less data, from 0.50 mph at 100\% to 0.19 mph at 5\%. $G$ rises from 0.22--0.26 to 0.31--0.32 mainly because Graph WaveNet's reference error rises from 3.59 to 4.31 mph.
+
+\begin{table}[htbp]
+  \centering\footnotesize
+  \caption{60-minute test MAE in mph on METR-LA per population for the three adapters on the one-hour Chronos-Bolt cache, at each training fraction. $G$ is measured against Graph WaveNet trained on the same fraction, with a 95\% paired day-bootstrap interval.}
+  \label{tab:app-matrix}
+\begin{tabular}{llrrrrrr}
+\toprule
+Adapter & Training data & All & Onset & Steady & Graph-hi & Graph-lo & $G$ (95\% interval) \\
+\midrule
+MLP & 100\% & 5.41 & 22.60 & 1.57 & 6.71 & 4.20 & 0.22 [0.21, 0.23] \\
+MLP & 25\% & 5.40 & 22.41 & 1.58 & 6.69 & 4.20 & 0.25 [0.24, 0.26] \\
+MLP & 5\% & 5.41 & 22.60 & 1.58 & 6.71 & 4.20 & 0.32 [0.31, 0.34] \\
+\midrule
+GAT & 100\% & 5.36 & 22.10 & 1.61 & 6.59 & 4.22 & 0.25 [0.24, 0.26] \\
+GAT & 25\% & 5.34 & 22.04 & 1.62 & 6.57 & 4.23 & 0.28 [0.26, 0.29] \\
+GAT & 5\% & 5.42 & 22.41 & 1.61 & 6.68 & 4.26 & 0.32 [0.31, 0.33] \\
+\midrule
+Full attention & 100\% & 5.33 & 21.60 & 1.66 & 6.55 & 4.22 & 0.26 [0.25, 0.26] \\
+Full attention & 25\% & 5.33 & 21.86 & 1.63 & 6.57 & 4.20 & 0.28 [0.27, 0.29] \\
+Full attention & 5\% & 5.43 & 22.13 & 1.65 & 6.68 & 4.27 & 0.31 [0.30, 0.32] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Paired differences.} \Cref{tab:app-pairs} lists the paired 60-minute differences per population quoted in \Cref{sec:results-gap,sec:results-adapters}. The last row is the onset difference minus the steady difference, computed on the same day resample.
+
+\begin{table}[htbp]
+  \centering\footnotesize
+  \caption{Paired differences in 60-minute test MAE (mph) on METR-LA with 95\% paired day-bootstrap intervals. Zero-shot is Chronos-Bolt with a one-hour lookback, Graph WaveNet is trained on 5\%, and the adapters on 100\%.}
+  \label{tab:app-pairs}
+\begin{tabular}{lrrr}
+\toprule
+Population & Zero-shot minus Graph WaveNet & GAT minus MLP & Full attention minus MLP \\
+\midrule
+All & 1.62 [1.39, 1.82] & $-$0.06 [$-$0.07, $-$0.04] & $-$0.08 [$-$0.11, $-$0.05] \\
+Onset & 3.99 [3.47, 4.45] & $-$0.50 [$-$0.57, $-$0.43] & $-$0.99 [$-$1.11, $-$0.86] \\
+Steady & $-$0.02 [$-$0.07, 0.02] & 0.04 [0.03, 0.05] & 0.09 [0.07, 0.11] \\
+Graph-hi & 2.31 [2.01, 2.60] & $-$0.13 [$-$0.15, $-$0.10] & $-$0.16 [$-$0.21, $-$0.11] \\
+Graph-lo & 1.03 [0.86, 1.18] & 0.02 [0.01, 0.03] & 0.02 [0.00, 0.04] \\
+\midrule
+Onset minus steady & 4.01 [3.48, 4.49] & $-$0.54 [$-$0.61, $-$0.46] & $-$1.08 [$-$1.21, $-$0.94] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Training curves and paired differences.} In \Cref{fig:app-adapters}a all three adapters lower the validation MAE from the zero-shot 3.93 mph to below 3.70 mph within 1,400 steps. They reach their best values (3.66, 3.64 and 3.63 mph for the MLP, GAT and full-attention adapters) between 4,800 and 10,200 steps. \Cref{fig:app-adapters}b gives the paired differences behind \Cref{sec:results-adapters}. Full attention lowered the onset MAE by 0.99 mph [0.86, 1.11] relative to the MLP adapter, twice the GAT adapter's 0.50 mph, and raised the steady MAE by 0.09 mph [0.07, 0.11].
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics{figures/app_adapters_metr_la.pdf}
+  \caption{Adapters on the $L = 12$ Chronos-Bolt cache, all training windows. (a) Validation MAE during training. (b) 60-minute test MAE minus the MLP adapter's per population, with 95\% paired day-bootstrap intervals.}
+  \label{fig:app-adapters}
+\end{figure}
+
+\section{LLM Usage Statement}\label{app:llm}
+We used Claude (Anthropic), through Claude Code, to write and test code, run analysis scripts, and format and edit the \LaTeX{} source of this report. The research questions, predictions and experimental design are our own. Every number in the report is generated by scripts from saved result files.
 
 \end{document}
