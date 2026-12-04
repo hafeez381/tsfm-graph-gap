@@ -12,11 +12,14 @@ __pycache__/
 *.npy
 kaggle/code/code.tgz
 kaggle/code/COMMIT
-report/
-/reports/
-reports/**/*.pdf
 reports/**/*.aux
 reports/**/*.log
+reports/**/*.bbl
+reports/**/*.blg
+reports/**/*.fdb_latexmk
+reports/**/*.fls
+reports/**/*.out
+reports/**/*.synctex.gz
 kaggle/code/dataset-metadata.json
 /results/skeleton/
 /results/kaggle/
