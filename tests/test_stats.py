@@ -31,3 +31,12 @@ def test_spearman_monotone():
     x = np.arange(50.0)
     rho, lo, hi = stats.spearman_ci(x, x ** 3)
     assert np.isclose(rho, 1.0) and np.isclose(lo, 1.0)
+
+
+def test_diff_of_diffs_recovers_offsets():
+    base = np.random.default_rng(3).uniform(2, 6, D)
+    two = lambda x, y: {"days": np.arange(D), "populations": ["p", "q"],
+                        "abs": np.stack([_ds(x)["abs"][0], _ds(y)["abs"][0]]), "sq": np.stack([_ds(x)["sq"][0], _ds(y)["sq"][0]]),
+                        "cnt": np.full((2, D, 12), 100.0)}
+    d, lo, hi = stats.diff_of_diffs(two(base + 0.5, base + 0.1), two(base, base), "p", "q")
+    assert np.isclose(d, 0.4) and np.isclose(lo, 0.4) and np.isclose(hi, 0.4)
