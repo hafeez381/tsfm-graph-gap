@@ -52,6 +52,14 @@ def paired_diff(a: dict, b: dict, pop: str = "all", h=12, n: int = N_BOOT, seed:
     return (float(ma - mb), *_interval(da - db))
 
 
+def diff_of_diffs(a: dict, b: dict, pop1: str, pop2: str, h=12, n: int = N_BOOT, seed: int = SEED) -> tuple[float, float, float]:
+    """(MAE_a - MAE_b on pop1) - (MAE_a - MAE_b on pop2), with one shared day resample for all four MAEs."""
+    _check_paired(a, b)
+    w = _draws(len(a["days"]), n, seed)
+    (a1, da1), (b1, db1) = _mae_draws(a, pop1, h, w), _mae_draws(b, pop1, h, w)
+    (a2, da2), (b2, db2) = _mae_draws(a, pop2, h, w), _mae_draws(b, pop2, h, w)
+    return (float((a1 - b1) - (a2 - b2)), *_interval((da1 - db1) - (da2 - db2)))
+
 def gap_closure(zs: dict, ad: dict, st: dict, pop: str = "all", h=12, n: int = N_BOOT, seed: int = SEED) -> dict:
     """G = (M_zs - M_ad) / (M_zs - M_st) (eq. 6), with numerator and denominator recomputed on every draw (A7).
 
