@@ -204,10 +204,6 @@ def run(mode: str, ds: str, data: str, cache_root: str, cache_name: str, results
     summary["checks"]["zero_pct"] = {m: (_check_zero(base[m], ref[m]) if mode == "full" else
                                          {"max_abs_diff_mph": 0.0, "pass": True, "reference": "smoke: none"})
                                      for m in models}
-    # GWNMasked with nothing dropped must equal the plain model (same path as the dropout runs).
-    _, y_wrapped = predict("gwn", {"dropped": np.zeros(N, dtype=bool)})
-    summary["checks"]["gwn_wrapper_identity"] = bool(np.array_equal(y_wrapped, base_pred["gwn"][1]))
-
     all_draws = rb.draws(N, nbr)
     # C19 check 3 on the first dropout draw: noise in dropped inputs leaves reported outputs bit-identical.
     first = next(it for it in all_draws if it["kind"] == "drop")
@@ -217,11 +213,18 @@ def run(mode: str, ds: str, data: str, cache_root: str, cache_name: str, results
         _, clean = predict(mname, first, ids=ids)
         _, noisy = predict(mname, first, noise_on=first["dropped"], ids=ids)
         bit[mname] = bool(np.array_equal(clean[:, kept0], noisy[:, kept0]))
-    # float32 convolutions round differently when a dropped sensor's values change (about 1e-5 mph, no
-    # information flow), so Graph WaveNet's bit check runs in float64, where it is exact.
+    # On CUDA, DiffConv's scatter_add_ uses non-deterministic GPU atomicAdd (~1e-6 mph in float32, ~1e-15 in
+    # float64) and float32 convolutions round differently across dropped inputs; run Graph WaveNet's exact
+    # bit-identity checks on CPU in float64 (64 windows), and report the device float32 max diff beside them.
     bit["gwn_float32_max_abs_diff_mph"] = float(np.abs(clean - noisy)[:, kept0].max())
-    g64 = rb.GWNMasked(copy.deepcopy(gwn_model).double(), first["dropped"])
-    c64, n64 = (gwn_preds(g64, ei, ew.double(), scaler, X_filled, tod, ids, nz, dtype=torch.float64)
+    m64 = copy.deepcopy(gwn_model).cpu().double()
+    ei64, ew64 = ei.cpu(), ew.cpu().double()
+    y_plain64 = gwn_preds(m64, ei64, ew64, scaler, X_filled, tod, ids, dtype=torch.float64)
+    y_wrap64 = gwn_preds(rb.GWNMasked(m64, np.zeros(N, dtype=bool)), ei64, ew64, scaler, X_filled, tod, ids,
+                         dtype=torch.float64)
+    summary["checks"]["gwn_wrapper_identity"] = bool(np.array_equal(y_wrap64, y_plain64))
+    g64 = rb.GWNMasked(m64, first["dropped"])
+    c64, n64 = (gwn_preds(g64, ei64, ew64, scaler, X_filled, tod, ids, nz, dtype=torch.float64)
                 for nz in (None, first["dropped"]))
     bit["gwn"] = bool(np.array_equal(c64[:, kept0], n64[:, kept0]))
     summary["checks"]["noise_in_dropped_bit_identical"] = bit
