@@ -107,7 +107,7 @@ def smoke():
                  ("scripts.finetune_bolt", "--fraction", "1.0", "--mode", "smoke", "--device", "cuda"),
                  ("scripts.build_cache", "--mode", "smoke", "--device", "cuda", "--out", "/tmp/smoke-cache"),
                  ("scripts.train_adapter", "--cache", "bolt-L12", "--variant", "gat", "--fraction", "1.0",
-                  "--mode", "smoke", "--cache-root", "/tmp/smoke-cache", "--device", "cuda")):
+                  "--mode", "smoke", "--cache-root", "/tmp/smoke-adapter", "--device", "cuda")):
         _step(code, env, *args, "--results", f"{out}/results")
     _data(code, env, out, "pems_bay")                    # the real download, data files and populations
 
