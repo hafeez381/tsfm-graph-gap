@@ -82,3 +82,19 @@ def spearman_ci(x: np.ndarray, y: np.ndarray, n: int = N_BOOT, seed: int = SEED)
     rng = np.random.default_rng(seed)
     boot = [spearmanr(x[i], y[i]).statistic for i in rng.integers(0, len(x), (n, len(x)))]
     return (float(spearmanr(x, y).statistic), *_interval(np.asarray(boot)))
+
+
+def rise_diff(draws: list[tuple[dict, dict, dict, dict]], pop: str = "all", h=12, n: int = N_BOOT,
+              seed: int = SEED) -> tuple[float, float, float]:
+    """Mean over robustness draws of (MAE_a,set - MAE_a,base) - (MAE_b,set - MAE_b,base) (guide C19),
+    each draw a tuple (a_set, a_base, b_set, b_base) scored on the same sensors. One day resample is
+    shared by every draw and model, so the interval is paired across all of them."""
+    for d in draws:
+        _check_paired(*d)
+    w = _draws(len(draws[0][0]["days"]), n, seed)
+    point, boot = [], []
+    for a1, a0, b1, b0 in draws:
+        (ma1, da1), (ma0, da0), (mb1, db1), (mb0, db0) = (_mae_draws(x, pop, h, w) for x in (a1, a0, b1, b0))
+        point.append((ma1 - ma0) - (mb1 - mb0))
+        boot.append((da1 - da0) - (db1 - db0))
+    return (float(np.mean(point)), *_interval(np.mean(boot, axis=0)))
