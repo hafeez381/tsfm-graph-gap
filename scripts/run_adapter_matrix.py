@@ -5,6 +5,7 @@ Usage: python -m scripts.run_adapter_matrix --cache bolt-L12 --fractions 1.0,0.2
 """
 import argparse
 import json
+import os
 
 from scripts.train_adapter import run
 
@@ -19,6 +20,8 @@ if __name__ == "__main__":
     ap.add_argument("--cache-root", default="cache", dest="cache_root")
     ap.add_argument("--results", default="results")
     ap.add_argument("--seed", type=int, default=651)
+    ap.add_argument("--calendar", action="store_true", help="guide C24 P1: time-of-day + historical-average input")
+    ap.add_argument("--hf-repo", default=None, help="push each run's best.pt and log.jsonl here (tgg.ckpt.push)")
     a = ap.parse_args()
 
     out = []
@@ -26,7 +29,13 @@ if __name__ == "__main__":
         for fraction in (float(x) for x in a.fractions.split(",")):
             print(f"=== {a.cache_name} {variant} f{fraction} ===", flush=True)
             res = run(cache_name=a.cache_name, variant=variant, fraction=fraction, mode=a.mode, ds=a.ds,
-                      data=a.data, cache_root=a.cache_root, results=a.results, seed=a.seed)
+                      data=a.data, cache_root=a.cache_root, results=a.results, seed=a.seed,
+                      calendar=a.calendar)
             print(json.dumps(res, default=str), flush=True)
+            if a.hf_repo:                                        # off-VM copy, sha256-verified, after every run
+                from tgg.ckpt import push
+                for name in ("best.pt", "log.jsonl", "meta.json"):
+                    sha = push(os.path.join(a.results, res["run_id"], name), a.hf_repo, f"{res['run_id']}/{name}")
+                    print(f"pushed {res['run_id']}/{name} sha256 {sha}", flush=True)
             out.append(res["run_id"])
     print("done:", out, flush=True)
