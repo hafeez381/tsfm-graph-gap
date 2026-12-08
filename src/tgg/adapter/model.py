@@ -23,7 +23,8 @@ def masks(nbr: torch.Tensor) -> dict[str, torch.Tensor]:
     eye = torch.eye(N, dtype=torch.bool, device=nbr.device)
     full = torch.ones(N, N, dtype=torch.bool, device=nbr.device)
     return {"mlp": eye, "gat": nbr.bool(), "full": full,
-            "gat-hop2": hop_mask(nbr, 2), "gat-hop3": hop_mask(nbr, 3), "gat-learned": full}
+            "gat-hop2": hop_mask(nbr, 2), "gat-hop3": hop_mask(nbr, 3), "gat-learned": full,
+            "gatv2": nbr.bool()}
 
 
 def combine_mask(variant_mask: torch.Tensor, obs: torch.Tensor) -> torch.Tensor:
@@ -39,16 +40,24 @@ class MaskedGAT(nn.Module):
     """One multi-head GAT layer (eq. 4), dense and masked: scores for every (i, j) pair, -inf outside
     the mask, softmax over j, ELU, heads joined."""
 
-    def __init__(self, m: int = 64, heads: int = 4, slope: float = 0.2):
+    def __init__(self, m: int = 64, heads: int = 4, slope: float = 0.2, v2: bool = False):
         super().__init__()
         if m % heads != 0:
             raise ValueError(f"m={m} must divide evenly into heads={heads}")
         self.heads, self.head_dim = heads, m // heads
         self.W = nn.ModuleList([nn.Linear(m, self.head_dim, bias=False) for _ in range(heads)])
-        self.a1 = nn.Parameter(torch.empty(heads, self.head_dim))
-        self.a2 = nn.Parameter(torch.empty(heads, self.head_dim))
-        nn.init.xavier_uniform_(self.a1)
-        nn.init.xavier_uniform_(self.a2)
+        self.v2 = v2
+        if v2:
+            # GATv2 (Brody et al. 2022), shared weights: e_ij = a^T LeakyReLU(W z_i + W z_j), i.e. W [z_i || z_j]
+            # with W = [W | W]. The nonlinearity sits before a, so the neighbour ranking can depend on the
+            # receiver ("dynamic" attention). One a per head: m/K fewer parameters per head than the GAT.
+            self.a = nn.Parameter(torch.empty(heads, self.head_dim))
+            nn.init.xavier_uniform_(self.a)
+        else:
+            self.a1 = nn.Parameter(torch.empty(heads, self.head_dim))
+            self.a2 = nn.Parameter(torch.empty(heads, self.head_dim))
+            nn.init.xavier_uniform_(self.a1)
+            nn.init.xavier_uniform_(self.a2)
         self.slope = slope
 
     def forward(self, z: torch.Tensor, mask: torch.Tensor,
@@ -60,9 +69,12 @@ class MaskedGAT(nn.Module):
         outs, alphas = [], []
         for k in range(self.heads):
             Wz = self.W[k](z)                                       # (B, N, head_dim)
-            e_i = (Wz * self.a1[k]).sum(-1, keepdim=True)            # (B, N, 1)
-            e_j = (Wz * self.a2[k]).sum(-1, keepdim=True)            # (B, N, 1)
-            e = F.leaky_relu(e_i + e_j.transpose(-1, -2), self.slope)   # (B, N, N), e[b, i, j]
+            if self.v2:                                             # (B, N, N, head_dim) per head, then a^T
+                e = (F.leaky_relu(Wz.unsqueeze(2) + Wz.unsqueeze(1), self.slope) * self.a[k]).sum(-1)
+            else:
+                e_i = (Wz * self.a1[k]).sum(-1, keepdim=True)        # (B, N, 1)
+                e_j = (Wz * self.a2[k]).sum(-1, keepdim=True)        # (B, N, 1)
+                e = F.leaky_relu(e_i + e_j.transpose(-1, -2), self.slope)   # (B, N, N), e[b, i, j]
             if bias is not None:
                 e = e + bias
             e = e.masked_fill(~mask, float("-inf"))
@@ -77,12 +89,12 @@ class Adapter(nn.Module):
     forward(h: [B,N,d] fp16, y0: [B,N,H], s: [B,N], mask: [B,N,N] bool) -> (yhat: [B,N,H], alpha)."""
 
     def __init__(self, d: int = 512, m: int = 64, heads: int = 4, H: int = 12, layers: int = 1, n_extra: int = 0,
-                 n_nodes: int = 0, topk: int = 10, emb: int = 10):
+                 n_nodes: int = 0, topk: int = 10, emb: int = 10, gatv2: bool = False):
         super().__init__()
         if layers not in (1, 2):
             raise NotImplementedError("one GAT layer (Decision 7), or two for guide Ablation 1")
         self.Wp = nn.Linear(d, m)
-        self.gat = MaskedGAT(m, heads)
+        self.gat = MaskedGAT(m, heads, v2=gatv2)
         self.Wg = nn.Linear(m, H)
         nn.init.zeros_(self.Wg.weight)
         nn.init.zeros_(self.Wg.bias)

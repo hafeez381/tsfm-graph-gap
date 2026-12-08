@@ -27,3 +27,18 @@ def push(path: str, repo: str, path_in_repo: str | None = None) -> str:
     if remote != local:
         raise RuntimeError(f"sha256 mismatch for {repo}/{name}: local {local}, hub {remote}")
     return local
+
+
+def kaggle_hf_repo(name: str = "tgg-adapter-extra") -> str | None:
+    """`<hf-user>/<name>` when the Kaggle secret HF_TOKEN is attached (and exported as HF_TOKEN for push),
+    else None with a warning. Secrets cannot be attached to a CLI-pushed kernel, so the run must go on
+    without it: the off-VM copies are then Kaggle's saved kernel output and the runner's download."""
+    try:
+        from kaggle_secrets import UserSecretsClient
+        os.environ["HF_TOKEN"] = UserSecretsClient().get_secret("HF_TOKEN")
+        from huggingface_hub import whoami
+        return f"{whoami()['name']}/{name}"
+    except Exception as e:
+        print(f"WARNING: no Hugging Face push ({e!r}); off-VM copies are the Kaggle kernel output and the "
+              "runner's download", flush=True)
+        return None

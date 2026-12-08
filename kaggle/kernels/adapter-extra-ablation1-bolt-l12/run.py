@@ -2,9 +2,9 @@
 GAT layer on the road-graph mask (42,060 parameters), 100%, L = 12, bolt-L12, seed 651. Compare with job
 J12's one-layer GAT on P_onset and P_steady. Run id gat-2l-bolt-L12-f100-s651. Rebuilds the cache itself, as job J12's kernel does.
 
-Needs the Kaggle secret HF_TOKEN (a Hugging Face write token) attached to this kernel: each run's best.pt,
-log.jsonl and meta.json are pushed to the private repo <hf-user>/tgg-adapter-extra with tgg.ckpt.push
-(sha256-verified). Without it the kernel stops before using the GPU.
+If the Kaggle secret HF_TOKEN is attached, each run's best.pt, log.jsonl and meta.json are pushed to the private
+repo <hf-user>/tgg-adapter-extra with tgg.ckpt.push (sha256-verified). Without it the kernel warns and runs on;
+the off-VM copies are then Kaggle's saved output and the runner's download (as for job J12).
 
 Fetch the output with `kaggle kernels output <user>/tgg-adapter-extra-ablation1-bolt-l12
 -p results/kaggle/adapter-extra-ablation1-bolt-l12`; the runs are under results/adapter-extra/.
@@ -32,14 +32,10 @@ pyg = f"https://data.pyg.org/whl/torch-{torch.__version__.split('+')[0]}+{torch.
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-f", pyg, "-e", f"{CODE}[stgnn,tsfm]"], check=True)
 subprocess.run(["nvidia-smi"])
 
-try:                                                       # fail fast: no off-VM copy, no run (docs/compute.md rule 4)
-    from kaggle_secrets import UserSecretsClient
-    os.environ["HF_TOKEN"] = UserSecretsClient().get_secret("HF_TOKEN")
-    from huggingface_hub import whoami
-    HF_REPO = f"{whoami()['name']}/tgg-adapter-extra"
-except Exception as e:
-    sys.exit(f"attach the Kaggle secret HF_TOKEN (Hugging Face write token) to this kernel: {e!r}")
-print("checkpoints go to", HF_REPO, flush=True)
+sys.path.insert(0, os.path.join(CODE, "src"))
+from tgg.ckpt import kaggle_hf_repo  # noqa: E402
+HF_REPO = kaggle_hf_repo()                                 # None (warning, run continues) without the secret
+HF_ARGS = ["--hf-repo", HF_REPO] if HF_REPO else []
 
 env = dict(os.environ, OUT_DIR=OUT, PYTHONPATH=CODE)
 data_dir = os.path.join(OUT, "data")
@@ -63,7 +59,8 @@ if build_cache.returncode:
 
 results = subprocess.run(
     [sys.executable, "-u", "-m", "scripts.run_adapter_matrix", "--cache", "bolt-L12",
-     "--variants", "gat", "--layers", "2", "--fractions", "1.0", "--mode", "full", "--hf-repo", HF_REPO,
-     "--data", data_dir, "--cache-root", cache_root, "--results", os.path.join(OUT, "results", "adapter-extra")],
+     "--variants", "gat", "--layers", "2", "--fractions", "1.0", "--mode", "full",
+     "--data", data_dir, "--cache-root", cache_root, "--results", os.path.join(OUT, "results", "adapter-extra")]
+    + HF_ARGS,
     cwd=CODE, env=env)
 sys.exit(results.returncode)

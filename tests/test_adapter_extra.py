@@ -157,3 +157,48 @@ def test_two_layer_adapter_has_42060_params_and_starts_at_zero_shot():
     h2[0, 4] += 1.0                                                       # 2 hops from sensor 2: now read, 3 hops is not
     y2 = a(h2, y0, s, m)[0]
     assert not torch.equal(y[0, 2], y2[0, 2]) and torch.equal(y[0, 1], y2[0, 1])
+
+
+# ---- GATv2 (§0.9 row P3 fired) ----
+
+def test_gatv2_params_mask_and_zero_shot_start():
+    assert sum(p.numel() for p in Adapter(gatv2=True).parameters()) == 37836 - 4 * 16   # one a per head, not two
+    nbr = _path_graph()
+    g = torch.Generator().manual_seed(6)
+    h, y0, s = torch.randn(2, N, D, generator=g), torch.randn(2, N, H, generator=g), torch.ones(2, N)
+    m = combine_mask(masks(nbr)["gatv2"], torch.ones(2, N, dtype=torch.bool))
+    a = Adapter(d=D, gatv2=True)
+    yhat, alpha = a(h, y0, s, m)
+    assert torch.equal(yhat, y0) and alpha.shape == (2, 4, N, N)
+    assert (alpha[:, :, ~nbr] == 0).all()
+    torch.testing.assert_close(alpha.sum(-1), torch.ones(2, 4, N))
+    torch.nn.init.normal_(a.Wg.weight)
+    h2 = h.clone()
+    h2[0, 5] += 1.0                                                       # 2 hops from sensor 3: not read
+    assert torch.equal(a(h, y0, s, m)[0][0, 3], a(h2, y0, s, m)[0][0, 3])
+
+
+def test_gatv2_training_starts_at_zero_shot(tmp_path):
+    X, M = _data()
+    train_t, val_t = np.arange(20, 60, dtype=np.int64), np.arange(100, 140, dtype=np.int64)
+    cache_dir = _fake_cache(tmp_path, X, M, {"train": train_t, "val": val_t})
+    out = train({"cache_dir": cache_dir, "variant": "gatv2", "X": X, "M": M, "train_ids": train_t, "nbr": _nbr(),
+                 "d": D, "eval_every": 1000, "max_steps": 1})
+    future = val_t[:, None] + np.arange(1, H + 1)
+    zs = masked_mae(X[future].transpose(0, 2, 1), np.repeat(X[val_t][:, :, None], H, 2),
+                    M[future].transpose(0, 2, 1).astype(bool))
+    assert abs(out["history"][0]["val_mae"] - zs) < 1e-4 and "gat.a" in out["best_state"]
+
+
+# ---- kernels run on without the Hugging Face secret ----
+
+def test_no_hf_secret_returns_none_and_kernels_do_not_exit_on_it(capsys):
+    import glob
+    from tgg.ckpt import kaggle_hf_repo
+    assert kaggle_hf_repo() is None                                       # no kaggle_secrets off Kaggle
+    assert "WARNING" in capsys.readouterr().out
+    kernels = glob.glob("kaggle/kernels/adapter-extra-*/run.py")
+    assert len(kernels) == 5
+    for k in kernels:
+        src = open(k).read()
+        assert "HF_REPO = kaggle_hf_repo()" in src and "HF_ARGS" in src and "HF_TOKEN" not in src.split('"""')[2], k
