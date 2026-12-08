@@ -1,4 +1,4 @@
-"""Long GPU jobs on Modal (T4, no 12-hour session limit): J10, J4, J16, J11, plus a GPU smoke.
+"""Long GPU jobs on Modal (T4, no 12-hour session limit): J10, J4, J16, J11, J5, plus a GPU smoke.
 
 Each job runs the same scripts and arguments as its Kaggle run.py. Outputs are written straight to the
 Volume `tgg-runs` under /runs/<job>/ (data/ and results/), so Modal's background commits keep every epoch's
@@ -97,6 +97,32 @@ def _rename_zs(results: str) -> None:
     vol.commit()
 
 
+def _verify_ckpts(ckpt_root: str) -> dict[str, str]:
+    """Verify every checkpoint in ckpt_root/SHA256SUMS and return {'gat', 'mlp', 'gwn'} paths."""
+    import hashlib
+
+    sums = os.path.join(ckpt_root, "SHA256SUMS")
+    if not os.path.isfile(sums):
+        raise SystemExit(f"missing {sums}: upload tgg-ckpt-j5 to Volume tgg-runs at /j5-ckpts first")
+    for line in open(sums):
+        line = line.strip()
+        if not line:
+            continue
+        digest, name = line.split()
+        path = os.path.join(ckpt_root, name)
+        if not os.path.isfile(path):
+            raise SystemExit(f"missing checkpoint listed in SHA256SUMS: {path}")
+        h = hashlib.sha256(open(path, "rb").read()).hexdigest()
+        if h != digest:
+            raise SystemExit(f"sha256 mismatch for {name}: {h} != {digest}")
+        print("verified", name, h[:16], flush=True)
+    ckpt = {m: os.path.join(ckpt_root, m, "best.pt") for m in ("gat", "mlp", "gwn")}
+    for m, path in ckpt.items():
+        if not os.path.isfile(path):
+            raise SystemExit(f"missing {path}")
+    return ckpt
+
+
 @app.function(**GPU, timeout=HOUR // 2)
 def smoke():
     """The smallest real path on a T4: CUDA, tsl, Chronos, and every job's script in --mode smoke."""
@@ -158,3 +184,27 @@ def j11():
     _step(code, env, "scripts.build_cache", "--mode", "full", "--L", "12", "--ds", "pems_bay", "--split", "test",
           "--device", "cuda", "--data", data, "--out", "/tmp/cache-pems", "--results", results)
     _rename_zs(results)
+
+
+@app.function(**GPU, timeout=4 * HOUR)
+def j5(mode: str = "full"):
+    """Job J5 (C19 + P7): robustness tests and blind windows, inference only (same scripts/args as Kaggle run.py).
+
+    Checkpoints live on Volume tgg-runs under /j5-ckpts/ (with SHA256SUMS) and are sha256-verified before use.
+    Pass `--mode smoke` to verify the uploaded checkpoints and run `scripts.robustness --mode smoke` on a T4.
+    """
+    ckpt = _verify_ckpts(f"{RUNS}/j5-ckpts")
+    if mode == "smoke":
+        code, env, out = _setup("smoke-j5")
+        _step(code, env, "scripts.robustness", "--mode", "smoke", "--cache-root", "/tmp/smoke-robust",
+              "--results", f"{out}/results", "--device", "cuda")
+        return
+    if mode != "full":
+        raise SystemExit(f"unsupported mode {mode!r}; expected 'full' or 'smoke'")
+    code, env, out = _setup("j5")
+    data, results = _data(code, env, out, "metr_la")
+    cache_root = "/tmp/cache-j5"
+    _step(code, env, "scripts.build_cache", "--mode", "full", "--L", "12", "--split", "test", "--device", "cuda",
+          "--data", data, "--out", cache_root, "--results", results)
+    _step(code, env, "scripts.robustness", "--mode", "full", "--data", data, "--cache-root", cache_root,
+          "--results", results, "--gat-ckpt", ckpt["gat"], "--mlp-ckpt", ckpt["mlp"], "--gwn-ckpt", ckpt["gwn"])
