@@ -1,0 +1,11 @@
+{
+  "git_sha": "72a566cf91cb5d362a661bf24614b6cfaef9b419",
+  "run_id": "patchtst-L12-f5-s651",
+  "fraction": 0.05,
+  "seed": 651,
+  "best_step": 3200,
+  "best_val_mae": 3.489651504049242,
+  "trained_params": 101836,
+  "frozen_params": 0,
+  "wall_seconds": 520.17
+}

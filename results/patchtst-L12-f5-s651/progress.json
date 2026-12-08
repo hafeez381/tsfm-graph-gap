@@ -1,0 +1,7 @@
+{
+  "step": 5200,
+  "best_step": 3200,
+  "best_val_mae": 3.489651504049242,
+  "since_best": 10,
+  "done": true
+}
