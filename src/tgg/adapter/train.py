@@ -5,13 +5,14 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from tgg.adapter.data import CacheDataset
+from tgg.adapter.data import N_CAL, CacheDataset
 from tgg.adapter.model import Adapter, combine_mask, masks
 from tgg.seed import seed_everything
 
 DEFAULTS = {"lr": 1e-3, "wd": 0.0, "batch_windows": 32, "eval_every": 200,
             "max_steps": 20000, "patience_evals": 10, "seed": 651,
-            "d": 512, "m": 64, "heads": 4, "H": 12, "val_ids": None, "device": "cpu"}
+            "d": 512, "m": 64, "heads": 4, "H": 12, "val_ids": None, "device": "cpu",
+            "cal": None}
 
 
 def assert_masked(m: torch.Tensor) -> None:
@@ -35,8 +36,11 @@ def _collate(batch: list[dict]) -> dict:
     def to(key, dtype=torch.float32):
         return torch.as_tensor(np.stack([b[key] for b in batch]), dtype=dtype)
 
-    return {"h": to("h"), "y0": to("y0"), "s": to("s"), "obs": to("obs", torch.bool),
-            "y": to("y"), "m": to("m", torch.bool), "t": to("t", torch.int64)}
+    out = {"h": to("h"), "y0": to("y0"), "s": to("s"), "obs": to("obs", torch.bool),
+           "y": to("y"), "m": to("m", torch.bool), "t": to("t", torch.int64)}
+    if "c" in batch[0]:
+        out["c"] = to("c")
+    return out
 
 
 def _to_device(batch: dict, device) -> dict:
@@ -52,7 +56,7 @@ def validate(model: Adapter, variant_mask: torch.Tensor, loader: DataLoader) -> 
         for batch in loader:
             batch = _to_device(batch, device)
             mask = combine_mask(variant_mask, batch["obs"])
-            yhat, _ = model(batch["h"], batch["y0"], batch["s"], mask)
+            yhat, _ = model(batch["h"], batch["y0"], batch["s"], mask, batch.get("c"))
             m = batch["m"]
             total_abs += (yhat - batch["y"]).abs()[m].sum().item()
             total_n += int(m.sum().item())
@@ -63,7 +67,8 @@ def validate(model: Adapter, variant_mask: torch.Tensor, loader: DataLoader) -> 
 
 
 def train(cfg: dict) -> dict:
-    """cfg (required): cache_dir, variant, X, M, train_ids, nbr; optional: DEFAULTS' keys.
+    """cfg (required): cache_dir, variant, X, M, train_ids, nbr; optional: DEFAULTS' keys
+    (cal = (ts, ha_table) turns on the calendar input of guide C24 P1).
 
     Returns {"best_state", "best_step", "best_val_mae", "history"}. Validation runs on the whole
     validation split every eval_every steps; training stops at max_steps or patience_evals evals
@@ -73,14 +78,15 @@ def train(cfg: dict) -> dict:
     c = {**DEFAULTS, **cfg}
     seed_everything(c["seed"])
 
-    train_ds = CacheDataset(c["cache_dir"], "train", c["X"], c["M"], c["train_ids"])
-    val_ds = CacheDataset(c["cache_dir"], "val", c["X"], c["M"], c["val_ids"])
+    train_ds = CacheDataset(c["cache_dir"], "train", c["X"], c["M"], c["train_ids"], c["cal"])
+    val_ds = CacheDataset(c["cache_dir"], "val", c["X"], c["M"], c["val_ids"], c["cal"])
     train_loader = DataLoader(train_ds, batch_size=c["batch_windows"], shuffle=True,
                                collate_fn=_collate, drop_last=True)
     val_loader = DataLoader(val_ds, batch_size=c["batch_windows"], shuffle=False, collate_fn=_collate)
 
     variant_mask = masks(c["nbr"].to(c["device"]))[c["variant"]]
-    model = Adapter(d=c["d"], m=c["m"], heads=c["heads"], H=c["H"]).to(c["device"])
+    model = Adapter(d=c["d"], m=c["m"], heads=c["heads"], H=c["H"],
+                    n_extra=N_CAL if c["cal"] is not None else 0).to(c["device"])
     opt = torch.optim.Adam(model.parameters(), lr=c["lr"], weight_decay=c["wd"])
 
     init_val_mae = validate(model, variant_mask, val_loader)
@@ -97,7 +103,7 @@ def train(cfg: dict) -> dict:
             batch = next(data_iter)
         batch = _to_device(batch, c["device"])
         mask = combine_mask(variant_mask, batch["obs"])
-        yhat, _ = model(batch["h"], batch["y0"], batch["s"], mask)
+        yhat, _ = model(batch["h"], batch["y0"], batch["s"], mask, batch.get("c"))
         loss = masked_mae_loss(yhat, batch["y"], batch["m"])
         opt.zero_grad()
         loss.backward()

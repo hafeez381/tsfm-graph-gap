@@ -59,7 +59,7 @@ class Adapter(nn.Module):
     """Frozen cached h -> z = W_p h + b_p -> masked GAT -> scaled correction added to y0 (eq. 5).
     forward(h: [B,N,d] fp16, y0: [B,N,H], s: [B,N], mask: [B,N,N] bool) -> (yhat: [B,N,H], alpha)."""
 
-    def __init__(self, d: int = 512, m: int = 64, heads: int = 4, H: int = 12, layers: int = 1):
+    def __init__(self, d: int = 512, m: int = 64, heads: int = 4, H: int = 12, layers: int = 1, n_extra: int = 0):
         super().__init__()
         if layers != 1:
             raise NotImplementedError("guide C11/Decision 7 specifies one GAT layer")
@@ -68,9 +68,16 @@ class Adapter(nn.Module):
         self.Wg = nn.Linear(m, H)
         nn.init.zeros_(self.Wg.weight)
         nn.init.zeros_(self.Wg.bias)
+        # P1 (guide C24): an extra input c (B, N, n_extra) enters z as W_c c; created last, so with
+        # n_extra = 0 the parameters and their initial values are exactly those of job J12.
+        self.Wc = nn.Linear(n_extra, m, bias=False) if n_extra else None
 
     def forward(self, h: torch.Tensor, y0: torch.Tensor, s: torch.Tensor,
-                mask: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+                mask: torch.Tensor, c: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
+        if (c is None) != (self.Wc is None):
+            raise ValueError("pass c exactly when the adapter was built with n_extra > 0")
         z = self.Wp(h.float())
+        if c is not None:
+            z = z + self.Wc(c)
         u, alpha = self.gat(z, mask)
         return y0 + s.unsqueeze(-1) * self.Wg(u), alpha

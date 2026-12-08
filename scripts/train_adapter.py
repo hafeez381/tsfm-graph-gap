@@ -12,9 +12,10 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from tgg.adapter.data import CacheDataset
+from tgg.adapter.data import N_CAL, CacheDataset
 from tgg.adapter.model import Adapter, combine_mask, masks
 from tgg.adapter.train import DEFAULTS, _collate, train
+from tgg.baselines.naive import historical_average
 from tgg.data import windows
 from tgg.eval.harness import score
 from tgg.gitsha import git_sha
@@ -64,84 +65,89 @@ def make_fake_cache(cache_dir: str, X: np.ndarray, M: np.ndarray, w: dict, d: in
 
 
 def _predict_split(model: Adapter, variant_mask: torch.Tensor, cache_dir: str, split: str,
-                    X: np.ndarray, M: np.ndarray, batch_windows: int = 256) -> tuple[np.ndarray, np.ndarray]:
-    ds = CacheDataset(cache_dir, split, X, M, None)
+                    X: np.ndarray, M: np.ndarray, batch_windows: int = 256, cal=None) -> tuple[np.ndarray, np.ndarray]:
+    ds = CacheDataset(cache_dir, split, X, M, None, cal)
     loader = DataLoader(ds, batch_size=batch_windows, shuffle=False, collate_fn=_collate)
     model.eval()
     t_all, yhat_all = [], []
     with torch.no_grad():
         for batch in loader:
             mask = combine_mask(variant_mask, batch["obs"])
-            yhat, _ = model(batch["h"], batch["y0"], batch["s"], mask)
+            yhat, _ = model(batch["h"], batch["y0"], batch["s"], mask, batch.get("c"))
             t_all.append(batch["t"].numpy())
             yhat_all.append(yhat.numpy())
     return np.concatenate(t_all), np.concatenate(yhat_all)
 
 
 def _attention_on_fixed_windows(model: Adapter, variant_mask: torch.Tensor, cache_dir: str,
-                                 X: np.ndarray, M: np.ndarray, n: int = N_ATTN_WINDOWS) -> dict:
+                                 X: np.ndarray, M: np.ndarray, n: int = N_ATTN_WINDOWS, cal=None) -> dict:
     ds = CacheDataset(cache_dir, "test", X, M, None)
     ids = ds.t[: min(n, len(ds))]
-    loader = DataLoader(CacheDataset(cache_dir, "test", X, M, ids), batch_size=len(ids) or 1,
+    loader = DataLoader(CacheDataset(cache_dir, "test", X, M, ids, cal), batch_size=len(ids) or 1,
                          shuffle=False, collate_fn=_collate)
     model.eval()
     with torch.no_grad():
         batch = next(iter(loader))
         mask = combine_mask(variant_mask, batch["obs"])
-        _, alpha = model(batch["h"], batch["y0"], batch["s"], mask)
+        _, alpha = model(batch["h"], batch["y0"], batch["s"], mask, batch.get("c"))
     return {"t": batch["t"].numpy(), "alpha": alpha.numpy().astype(np.float16)}
 
 
 def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data: str, cache_root: str,
-        results: str, device: str | None = None, seed: int = GLOBAL_SEED) -> dict:
+        results: str, device: str | None = None, seed: int = GLOBAL_SEED, calendar: bool = False) -> dict:
+    """calendar: add the time-of-day and historical-average input of guide C24 P1 (run id gets "-cal")."""
     t0 = time.time()
     seed_everything(seed)
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     if mode == "smoke":
         d, nbr_np = _synthetic_data_and_graph()
         X, M = d["X"], d["M"]
+        ts = (1_330_000_000 + 300 * np.arange(SMOKE_T)).astype(np.int64)
         w = windows.make(SMOKE_T, L_long=288, H=H)
         data_dir = os.path.join(cache_root, "_smoke_data")
         os.makedirs(data_dir, exist_ok=True)
         np.savez(os.path.join(data_dir, f"{ds}.npz"), X=X, M=M, X_filled=X,
-                 tod=np.zeros(SMOKE_T, np.float32), ts=(1_330_000_000 + 300 * np.arange(SMOKE_T)).astype(np.int64))
+                 tod=np.zeros(SMOKE_T, np.float32), ts=ts)
         np.savez(os.path.join(data_dir, f"{ds}_windows.npz"), **w)
     else:
         data_dir = data
         dd = np.load(os.path.join(data_dir, f"{ds}.npz"))
         w = np.load(os.path.join(data_dir, f"{ds}_windows.npz"))
         g = np.load(os.path.join(data_dir, f"{ds}_graph.npz"))
-        X, M, nbr_np = dd["X"], dd["M"], g["nbr"]
+        X, M, ts, nbr_np = dd["X"], dd["M"], dd["ts"], g["nbr"]
     nbr = torch.from_numpy(nbr_np)
 
     cache_dir = os.path.join(cache_root, cache_name)
     if mode == "smoke" and not os.path.exists(cache_dir):
         make_fake_cache(cache_dir, X, M, w)
 
+    # P1: the historical-average table is fitted on training steps only (assert_train_only_fit inside).
+    cal = (ts, historical_average(X, M, ts, int(w["train_end"]))) if calendar else None
     train_ids = windows.fraction_block(w["train_t"], fraction)
     cfg = {"cache_dir": cache_dir, "variant": variant, "X": X, "M": M, "train_ids": train_ids, "nbr": nbr,
-           "device": device}
+           "device": device, "cal": cal}
     if mode == "smoke":
         cfg.update({"eval_every": 10, "max_steps": 50, "patience_evals": 3,
                     "batch_windows": min(DEFAULTS["batch_windows"], len(train_ids))})
     out = train(cfg)
 
-    model = Adapter(d=DEFAULTS["d"], m=DEFAULTS["m"], heads=DEFAULTS["heads"], H=DEFAULTS["H"])
+    model = Adapter(d=DEFAULTS["d"], m=DEFAULTS["m"], heads=DEFAULTS["heads"], H=DEFAULTS["H"],
+                    n_extra=N_CAL if calendar else 0)
     model.load_state_dict(out["best_state"])
     variant_mask = masks(nbr)[variant]
 
-    run_id = f"{variant}-{cache_name}-f{int(round(fraction * 100))}-s{seed}"
+    run_id = f"{variant}{'-cal' if calendar else ''}-{cache_name}-f{int(round(fraction * 100))}-s{seed}"
     run_dir = os.path.join(results, run_id)
     os.makedirs(run_dir, exist_ok=True)
 
     metrics = {}
     for split in ("val", "test"):
-        t, yhat = _predict_split(model, variant_mask, cache_dir, split, X, M)
+        t, yhat = _predict_split(model, variant_mask, cache_dir, split, X, M, cal=cal)
         path = os.path.join(run_dir, f"{split}_preds.npz")
         np.savez(path, t=t, yhat=yhat)
         metrics[split] = score(path, ds, split, data_dir)
 
-    attn = _attention_on_fixed_windows(model, variant_mask, cache_dir, X, M)
+    attn = _attention_on_fixed_windows(model, variant_mask, cache_dir, X, M, cal=cal)
     np.savez(os.path.join(run_dir, "alpha_test500.npz"), **attn)
     torch.save(out["best_state"], os.path.join(run_dir, "best.pt"))
     with open(os.path.join(run_dir, "log.jsonl"), "w") as f:
@@ -150,7 +156,7 @@ def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data
 
     sha = git_sha()
     meta = {"git_sha": sha, "run_id": run_id, "cache": cache_name, "variant": variant, "fraction": fraction,
-            "seed": seed, "best_step": out["best_step"], "best_val_mae": out["best_val_mae"],
+            "seed": seed, "calendar": calendar, "best_step": out["best_step"], "best_val_mae": out["best_val_mae"],
             "trained_params": sum(p.numel() for p in model.parameters()), "frozen_params": 0,
             "wall_seconds": round(time.time() - t0, 2)}
     with open(os.path.join(run_dir, "meta.json"), "w") as f:
@@ -170,4 +176,5 @@ if __name__ == "__main__":
     ap.add_argument("--results", default="results")
     ap.add_argument("--device", default=None)
     ap.add_argument("--seed", type=int, default=GLOBAL_SEED)
+    ap.add_argument("--calendar", action="store_true", help="guide C24 P1: time-of-day + historical-average input")
     print(json.dumps(run(**vars(ap.parse_args())), indent=2, default=str))
