@@ -1,0 +1,160 @@
+"""Long GPU jobs on Modal (T4, no 12-hour session limit): J10, J4, J16, J11, plus a GPU smoke.
+
+Each job runs the same scripts and arguments as its Kaggle run.py. Outputs are written straight to the
+Volume `tgg-runs` under /runs/<job>/ (data/ and results/), so Modal's background commits keep every epoch's
+checkpoint; the Mac copy (results/modal/<job>/, gitignored) is the second off-VM copy.
+
+    .venv/bin/python -m modal run modal_jobs/app.py::smoke            # first, a few minutes
+    .venv/bin/python -m modal run --detach modal_jobs/app.py::j4      # then each job, detached
+    .venv/bin/python -m modal app logs <app-id>                       # short polls
+    .venv/bin/python -m modal volume get tgg-runs j4 results/modal/   # after it ends
+
+The code shipped is `git archive HEAD` of a clean tree; its sha goes to /runs/<job>/COMMIT, which
+tgg.gitsha reads through OUT_DIR, so every meta.json records it.
+"""
+import os
+import pathlib
+import subprocess
+import sys
+
+import modal
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+BUILD = ROOT / "modal_jobs" / "_build"
+RUNS = "/runs"
+TORCH = "2.6.0"                                          # pyg ships torch_scatter/torch_sparse wheels for it
+PYG = f"https://data.pyg.org/whl/torch-{TORCH}+cu124.html"
+HOUR = 3600
+
+
+def _package() -> None:
+    """Refuse a dirty tree, then write the code tarball and its commit for the containers."""
+    if subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout.strip():
+        raise SystemExit("working tree not clean: commit first, so results trace to a commit")
+    BUILD.mkdir(exist_ok=True)
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                         check=True).stdout.strip()
+    subprocess.run(["git", "archive", "--format=tar.gz", "-o", str(BUILD / "code.tgz"), "HEAD"], cwd=ROOT, check=True)
+    (BUILD / "COMMIT").write_text(sha + "\n")
+    print("shipping commit", sha)
+
+
+if modal.is_local():
+    _package()
+
+image = (
+    modal.Image.debian_slim(python_version="3.11")
+    .pip_install(f"torch=={TORCH}")
+    .pip_install(f"torch=={TORCH}", "torch_scatter", "torch_sparse", find_links=PYG)
+    # pyproject.toml's dependencies and the stgnn, tsfm and patchtst extras; torch pinned so nothing upgrades it.
+    .pip_install(f"torch=={TORCH}", "numpy>=1.26", "pandas>=2.0,<3", "scipy>=1.11", "scikit-learn>=1.3",
+                 "huggingface_hub>=0.28", "matplotlib>=3.8", "torch-spatiotemporal==0.9.5",
+                 "torch_geometric>=2.4", "chronos-forecasting==2.3.2", "timesfm[torch]==3.0.2",
+                 "transformers>=4.40", "tables")
+    .add_local_file(BUILD / "code.tgz", "/root/code.tgz")
+    .add_local_file(BUILD / "COMMIT", "/root/COMMIT")
+)
+app = modal.App("tgg", image=image)
+vol = modal.Volume.from_name("tgg-runs", create_if_missing=True)
+GPU = dict(gpu="T4", cpu=2.0, memory=12288, volumes={RUNS: vol})
+
+
+def _setup(job: str) -> tuple[str, dict, str]:
+    """Extract the code, point OUT_DIR at /runs/<job> (holding COMMIT), return (code, env, out)."""
+    import shutil
+    import tarfile
+
+    code, out = "/tmp/code", f"{RUNS}/{job}"
+    os.makedirs(code, exist_ok=True)
+    with tarfile.open("/root/code.tgz") as tar:
+        tar.extractall(code, filter="data")
+    os.makedirs(out, exist_ok=True)
+    shutil.copy("/root/COMMIT", out)
+    print("commit", open(f"{out}/COMMIT").read().strip(), flush=True)
+    subprocess.run(["nvidia-smi"])
+    return code, dict(os.environ, OUT_DIR=out, PYTHONPATH=f"{code}/src:{code}"), out
+
+
+def _step(code: str, env: dict, *args: str) -> None:
+    print("+", " ".join(args), flush=True)
+    subprocess.run([sys.executable, "-u", "-m", *args], cwd=code, env=env, check=True)
+    vol.commit()
+
+
+def _data(code: str, env: dict, out: str, ds: str) -> tuple[str, str]:
+    data, results = f"{out}/data", f"{out}/results"
+    if not os.path.exists(f"{data}/{ds}.npz"):
+        _step(code, env, "scripts.build_data", "--dataset", ds, "--root", f"/tmp/tsl_data/{ds}", "--out", data)
+    _step(code, env, "scripts.build_populations", "--ds", ds, "--data", data, "--results", results)
+    return data, results
+
+
+def _rename_zs(results: str) -> None:
+    src, dst = f"{results}/bolt-zs-L12", f"{results}/bolt-zs-L12-pems"
+    if os.path.exists(dst):
+        raise SystemExit(f"{dst} exists already: move it aside before rerunning")
+    os.rename(src, dst)
+    vol.commit()
+
+
+@app.function(**GPU, timeout=HOUR // 2)
+def smoke():
+    """The smallest real path on a T4: CUDA, tsl, Chronos, and every job's script in --mode smoke."""
+    code, env, out = _setup("smoke")
+    subprocess.run([sys.executable, "-c", "import torch, tsl, chronos; assert torch.cuda.is_available(); "
+                    "print(torch.__version__, torch.cuda.get_device_name(0))"], env=env, check=True)
+    for args in (("scripts.train_gwn", "--fraction", "1.0", "--mode", "smoke", "--device", "cuda"),
+                 ("scripts.finetune_bolt", "--fraction", "1.0", "--mode", "smoke", "--device", "cuda"),
+                 ("scripts.build_cache", "--mode", "smoke", "--device", "cuda", "--out", "/tmp/smoke-cache"),
+                 ("scripts.train_adapter", "--cache", "bolt-L12", "--variant", "gat", "--fraction", "1.0",
+                  "--mode", "smoke", "--cache-root", "/tmp/smoke-adapter", "--device", "cuda")):
+        _step(code, env, *args, "--results", f"{out}/results")
+    _data(code, env, out, "pems_bay")                    # the real download, data files and populations
+
+
+@app.function(**GPU, timeout=24 * HOUR)
+def j10():
+    """Job J10 (C15): full fine-tuning of Chronos-Bolt at 5%, 25%, 100%; a rerun skips finished fractions."""
+    code, env, out = _setup("j10")
+    data, results = _data(code, env, out, "metr_la")
+    for fraction, pct in (("0.05", 5), ("0.25", 25), ("1.0", 100)):
+        if os.path.exists(f"{results}/ft-bolt-L12-f{pct}-s651/meta.json"):
+            print(f"f{pct} done, skipped", flush=True)
+            continue
+        _step(code, env, "scripts.finetune_bolt", "--fraction", fraction, "--mode", "full", "--device", "cuda",
+              "--data", data, "--results", results)
+
+
+@app.function(**GPU, timeout=24 * HOUR)
+def j4():
+    """Job J4 (C17): Graph WaveNet at 100% on PeMS-Bay; resumes from last.pt on the Volume if present."""
+    code, env, out = _setup("j4")
+    data, results = _data(code, env, out, "pems_bay")
+    _step(code, env, "scripts.train_gwn", "--fraction", "1.0", "--mode", "full", "--ds", "pems_bay",
+          "--device", "cuda", "--data", data, "--results", results, "--resume")
+
+
+@app.function(**GPU, timeout=8 * HOUR)
+def j16():
+    """Job J16 (C16/C18): rebuild the PeMS-Bay bolt-L12 cache (~18 GB) on local disk, train GAT, MLP and
+    full attention at 100%. Also writes the zero-shot results/bolt-zs-L12-pems."""
+    code, env, out = _setup("j16")
+    data, results = _data(code, env, out, "pems_bay")
+    _step(code, env, "scripts.build_cache", "--mode", "full", "--L", "12", "--ds", "pems_bay", "--split", "all",
+          "--device", "cuda", "--data", data, "--out", "/tmp/cache-pems", "--results", results)
+    _rename_zs(results)
+    os.makedirs("/tmp/cache-root", exist_ok=True)
+    os.symlink("/tmp/cache-pems/bolt-L12", "/tmp/cache-root/bolt-L12-pems")
+    _step(code, env, "scripts.run_adapter_matrix", "--cache", "bolt-L12-pems", "--ds", "pems_bay",
+          "--variants", "gat,mlp,full", "--fractions", "1.0", "--mode", "full", "--data", data,
+          "--cache-root", "/tmp/cache-root", "--results", results)
+
+
+@app.function(**GPU, timeout=2 * HOUR)
+def j11():
+    """Job J11 (C18): the PeMS-Bay test-split cache (local disk) and zero-shot results/bolt-zs-L12-pems."""
+    code, env, out = _setup("j11")
+    data, results = _data(code, env, out, "pems_bay")
+    _step(code, env, "scripts.build_cache", "--mode", "full", "--L", "12", "--ds", "pems_bay", "--split", "test",
+          "--device", "cuda", "--data", data, "--out", "/tmp/cache-pems", "--results", results)
+    _rename_zs(results)

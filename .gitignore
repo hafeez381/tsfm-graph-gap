@@ -25,3 +25,5 @@ kaggle/code/dataset-metadata.json
 /results/kaggle/
 /results/**/*_preds.npz
 /results/**/alpha_test500.npz
+/modal_jobs/_build/
+/results/modal/
