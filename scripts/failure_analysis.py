@@ -33,6 +33,12 @@ def _find(name: str, roots: list[str], file: str) -> str | None:
     return None
 
 
+def _src(p: str) -> dict:
+    """Where an input came from, without the local home path: kaggle/<kernel output>/... or the repo path."""
+    rel = "kaggle/" + p.split("results/kaggle/", 1)[1] if "results/kaggle/" in p else os.path.relpath(p)
+    return {"path": rel, "sha256": sha256(p)}
+
+
 def _mean(x: np.ndarray, sel: np.ndarray) -> dict:
     v = x[sel & np.isfinite(x)]
     return {"mean": float(v.mean()) if v.size else None, "n": int(v.size)}
@@ -69,7 +75,7 @@ def run(preds_root: list[str], results: str, data: str, ds: str, out: str) -> di
         if not np.array_equal(fa_t, t):
             raise AssertionError(f"{p}: window ids differ from the test split")
         yh[run_id] = z["yhat"]
-        summary["inputs"][f"{run_id}/test_preds.npz"] = {"path": p, "sha256": sha256(p)}
+        summary["inputs"][f"{run_id}/test_preds.npz"] = _src(p)
 
     mae = {r: fa.per_sensor_mae(yh[r], y, omega, pops["all"], H60) for r in yh}
     cols = {"sensor": np.arange(N), "gamma": gamma, "graph_hi": P["graph_hi"], "graph_lo": P["graph_lo"],
@@ -101,7 +107,7 @@ def run(preds_root: list[str], results: str, data: str, ds: str, out: str) -> di
     if pa:
         z = np.load(pa)
         attn = {k: z[k] for k in z.files}
-        summary["inputs"][f"{GAT}/attn_stats.npz"] = {"path": pa, "sha256": sha256(pa)}
+        summary["inputs"][f"{GAT}/attn_stats.npz"] = _src(pa)
     else:
         summary["missing"].append(f"{GAT}/attn_stats.npz (attention on every test window; 500 windows used)")
         pa = _find(GAT, roots, "alpha_test500.npz")
@@ -110,7 +116,7 @@ def run(preds_root: list[str], results: str, data: str, ds: str, out: str) -> di
             ta = z["t"].astype(np.int64)
             obs = (M[ta[:, None] - np.arange(12)[None, :]]).any(1)
             attn = {"t": ta, **fa.attention_row_stats(z["alpha"], fa.attention_mask(nbr, obs), up, down)}
-            summary["inputs"][f"{GAT}/alpha_test500.npz"] = {"path": pa, "sha256": sha256(pa)}
+            summary["inputs"][f"{GAT}/alpha_test500.npz"] = _src(pa)
         else:
             summary["missing"].append(f"{GAT}/alpha_test500.npz")
 
