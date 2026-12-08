@@ -46,7 +46,11 @@ def _populations(path: str | None, split: str, n: int, N: int) -> dict[str, np.n
     return pops
 
 
-def score(preds_path: str, ds: str = "metr_la", split: str = "test", data_dir: str = "data") -> dict:
+def score(preds_path: str, ds: str = "metr_la", split: str = "test", data_dir: str = "data",
+          sensors: np.ndarray | None = None, windows: np.ndarray | None = None, tag: str = "") -> dict:
+    """Score one predictions file. Optional (guide C19): `sensors` (N,) bool scores only those sensors
+    (sensor dropout); `windows` (n, N) bool replaces the observed-lookback rule of Omega (P7 blind
+    windows); `tag` prefixes the output file names, so one predictions file can be scored several ways."""
     preds = np.load(preds_path)
     t, yhat = preds["t"].astype(np.int64), preds["yhat"]
     w = np.load(os.path.join(data_dir, f"{ds}_windows.npz"))
@@ -57,7 +61,9 @@ def score(preds_path: str, ds: str = "metr_la", split: str = "test", data_dir: s
     if yhat.shape != y.shape or not np.isfinite(yhat).all():
         raise AssertionError(f"yhat must be finite with shape {y.shape}, got {yhat.shape}")
     keep = observed_lookback(M, t)                                    # (n, N)
-    omega = m & keep[..., None]                                       # (n, N, H)
+    omega = m & (keep if windows is None else windows)[..., None]     # (n, N, H)
+    if sensors is not None:
+        omega &= np.asarray(sensors, dtype=bool)[None, :, None]
 
     err = (yhat - y).astype(np.float64)
     ae, se = np.abs(err), err ** 2
@@ -88,7 +94,7 @@ def score(preds_path: str, ds: str = "metr_la", split: str = "test", data_dir: s
         metrics["populations"][name] = row
 
     out = os.path.dirname(os.path.abspath(preds_path))
-    prefix = "" if split == "test" else f"{split}_"
+    prefix = tag + ("" if split == "test" else f"{split}_")
     with open(os.path.join(out, f"{prefix}metrics.json"), "w") as f:
         json.dump(metrics, f, indent=2)
     np.savez(os.path.join(out, f"{prefix}day_sums.npz"), days=days, populations=np.array(list(pops)), **sums)
