@@ -106,7 +106,10 @@ def _predict_split(model, edge_index, edge_weight, scaler, loader) -> tuple[np.n
 
 
 def run(fraction: float, mode: str, ds: str, data: str, results: str, device: str | None = None,
-        seed: int = GLOBAL_SEED, cfg: dict | None = None) -> dict:
+        seed: int = GLOBAL_SEED, cfg: dict | None = None, max_hours: float | None = None,
+        resume: bool = False) -> dict:
+    """max_hours stops training after the epoch that crosses the budget (Kaggle's 12-hour limit, C17) and
+    scores the best checkpoint so far; resume continues from <run_dir>/last.pt, written every epoch."""
     t0 = time.time()
     seed_everything(seed)
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
@@ -139,13 +142,24 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, device: st
     val_loader = DataLoader(WindowIds(w["val_t"]), batch_size=c["batch_windows"], shuffle=False,
                              collate_fn=collate)
 
-    run_id = f"gwn-L12-f{int(round(fraction * 100))}-s{seed}"
+    run_id = f"gwn-L12-f{int(round(fraction * 100))}-s{seed}" + ("" if ds == "metr_la" else "-pems" if ds == "pems_bay" else f"-{ds}")
     run_dir = os.path.join(results, run_id)
     os.makedirs(run_dir, exist_ok=True)
 
     best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
-    best_val, best_epoch, since_best, history = float("inf"), -1, 0, []
-    for epoch in range(c["max_epochs"]):
+    best_val, best_epoch, since_best, history, start, stopped_by_time = float("inf"), -1, 0, [], 0, False
+    last_path = os.path.join(run_dir, "last.pt")
+    if resume and os.path.exists(last_path):
+        # shortcut: the shuffle RNG is not restored, so a resumed run is not bit-identical to an unbroken one.
+        st = torch.load(last_path, map_location=device)
+        model.load_state_dict(st["model"])
+        opt.load_state_dict(st["opt"])
+        best_state, best_val, best_epoch = st["best_state"], st["best_val"], st["best_epoch"]
+        since_best, history, start = st["since_best"], st["history"], st["epoch"] + 1
+        print(f"resumed from epoch {st['epoch']} (best {best_val:.4f} at {best_epoch})", flush=True)
+    for epoch in range(start, c["max_epochs"]):
+        if since_best >= c["patience_epochs"]:
+            break
         epoch_t0 = time.time()
         train_loss = _run_epoch(model, edge_index, edge_weight, train_loader, scaler, opt)
         val_mae = _run_epoch(model, edge_index, edge_weight, val_loader, scaler, None)
@@ -164,10 +178,18 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, device: st
             for row in history:
                 f.write(json.dumps(row) + "\n")
         torch.save(best_state, os.path.join(run_dir, "best.pt"))
+        torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "epoch": epoch, "best_state": best_state,
+                    "best_val": best_val, "best_epoch": best_epoch, "since_best": since_best, "history": history},
+                   last_path + ".tmp")
+        os.replace(last_path + ".tmp", last_path)
         with open(os.path.join(run_dir, "progress.json"), "w") as f:
             json.dump({"epoch": epoch, "best_epoch": best_epoch, "best_val_mae": best_val,
                        "since_best": since_best, "done": False}, f, indent=2)
         if since_best >= c["patience_epochs"]:
+            break
+        if max_hours is not None and time.time() - t0 > max_hours * 3600:
+            stopped_by_time = True
+            print(f"time budget of {max_hours} h reached after epoch {epoch}; resume with --resume", flush=True)
             break
     model.load_state_dict(best_state)
 
@@ -182,11 +204,12 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, device: st
 
     with open(os.path.join(run_dir, "progress.json"), "w") as f:
         json.dump({"epoch": history[-1]["epoch"], "best_epoch": best_epoch, "best_val_mae": best_val,
-                   "since_best": since_best, "done": True}, f, indent=2)
+                   "since_best": since_best, "done": not stopped_by_time}, f, indent=2)
 
     sha = git_sha()
     meta = {"git_sha": sha, "run_id": run_id, "fraction": fraction, "seed": seed, "best_epoch": best_epoch,
-            "best_val_mae": best_val, "trained_params": sum(p.numel() for p in model.parameters()),
+            "best_val_mae": best_val, "stopped_by_time": stopped_by_time, "epochs_run": len(history),
+            "trained_params": sum(p.numel() for p in model.parameters()),
             "frozen_params": 0, "scaler": scaler.state_dict(), "wall_seconds": round(time.time() - t0, 2)}
     with open(os.path.join(run_dir, "meta.json"), "w") as f:
         json.dump(meta, f, indent=2)
@@ -202,4 +225,6 @@ if __name__ == "__main__":
     ap.add_argument("--results", default="results")
     ap.add_argument("--device", default=None)
     ap.add_argument("--seed", type=int, default=GLOBAL_SEED)
+    ap.add_argument("--max-hours", type=float, default=None, dest="max_hours")
+    ap.add_argument("--resume", action="store_true")
     print(json.dumps(run(**vars(ap.parse_args())), indent=2, default=str))
