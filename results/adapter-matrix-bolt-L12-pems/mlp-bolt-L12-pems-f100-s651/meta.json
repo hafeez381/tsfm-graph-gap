@@ -1,0 +1,19 @@
+{
+  "git_sha": "78f332b7443b9d62af059f8ddf6fcdef3c5c3783",
+  "run_id": "mlp-bolt-L12-pems-f100-s651",
+  "cache": "bolt-L12-pems",
+  "variant": "mlp",
+  "fraction": 1.0,
+  "seed": 651,
+  "calendar": false,
+  "layers": 1,
+  "nbr_size_median": 1.0,
+  "nbr_size_min": 1,
+  "nbr_size_max": 1,
+  "share_road_edges": 1.0,
+  "best_step": 12400,
+  "best_val_mae": 2.4682531682556617,
+  "trained_params": 37836,
+  "frozen_params": 0,
+  "wall_seconds": 893.58
+}

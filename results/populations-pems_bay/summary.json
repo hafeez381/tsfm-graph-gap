@@ -1,0 +1,34 @@
+{
+  "dataset": "pems_bay",
+  "free_flow_mph": {
+    "median": 67.9000015258789,
+    "min": 62.20000076293945,
+    "max": 72.19999694824219
+  },
+  "val": {
+    "sensor_windows_scored": 1690325,
+    "onset": 50841,
+    "steady": 1314791,
+    "onset_share": 0.030077647789626256,
+    "steady_share": 0.7778332569180483
+  },
+  "test": {
+    "sensor_windows_scored": 3384875,
+    "onset": 86691,
+    "steady": 2710726,
+    "onset_share": 0.02561128549798737,
+    "steady_share": 0.8008348905055578
+  },
+  "gamma": {
+    "median": 0.06716230033003107,
+    "mean": 0.05607024422823439,
+    "min": -0.877213823474189,
+    "max": 0.23858417692715597,
+    "share_positive": 0.8061538461538461,
+    "hi_threshold": 0.09342667333465417,
+    "lo_threshold": 0.03310380162625695,
+    "n_hi": 108,
+    "n_lo": 108
+  },
+  "sha256": "459111bbd45ac67c23c37b542e5d19d5436aed296050cbd37e352cc44865274b"
+}

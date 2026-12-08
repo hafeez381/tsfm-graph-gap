@@ -1,0 +1,19 @@
+{
+  "git_sha": "78f332b7443b9d62af059f8ddf6fcdef3c5c3783",
+  "run_id": "full-bolt-L12-pems-f100-s651",
+  "cache": "bolt-L12-pems",
+  "variant": "full",
+  "fraction": 1.0,
+  "seed": 651,
+  "calendar": false,
+  "layers": 1,
+  "nbr_size_median": 325.0,
+  "nbr_size_min": 325,
+  "nbr_size_max": 325,
+  "share_road_edges": 0.04244260489940643,
+  "best_step": 6800,
+  "best_val_mae": 2.4013248674978733,
+  "trained_params": 37836,
+  "frozen_params": 0,
+  "wall_seconds": 574.81
+}
