@@ -94,7 +94,8 @@ def _attention_on_fixed_windows(model: Adapter, variant_mask: torch.Tensor, cach
 
 
 def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data: str, cache_root: str,
-        results: str, device: str | None = None, seed: int = GLOBAL_SEED, calendar: bool = False) -> dict:
+        results: str, device: str | None = None, seed: int = GLOBAL_SEED, calendar: bool = False,
+        layers: int = 1) -> dict:
     """calendar: add the time-of-day and historical-average input of guide C24 P1 (run id gets "-cal")."""
     t0 = time.time()
     seed_everything(seed)
@@ -125,18 +126,18 @@ def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data
     cal = (ts, historical_average(X, M, ts, int(w["train_end"]))) if calendar else None
     train_ids = windows.fraction_block(w["train_t"], fraction)
     cfg = {"cache_dir": cache_dir, "variant": variant, "X": X, "M": M, "train_ids": train_ids, "nbr": nbr,
-           "device": device, "cal": cal}
+           "device": device, "cal": cal, "layers": layers}
     if mode == "smoke":
         cfg.update({"eval_every": 10, "max_steps": 50, "patience_evals": 3,
                     "batch_windows": min(DEFAULTS["batch_windows"], len(train_ids))})
     out = train(cfg)
 
-    model = Adapter(d=DEFAULTS["d"], m=DEFAULTS["m"], heads=DEFAULTS["heads"], H=DEFAULTS["H"],
+    model = Adapter(d=DEFAULTS["d"], m=DEFAULTS["m"], heads=DEFAULTS["heads"], H=DEFAULTS["H"], layers=layers,
                     n_extra=N_CAL if calendar else 0, n_nodes=len(nbr_np) if variant == "gat-learned" else 0)
     model.load_state_dict(out["best_state"])
     variant_mask = masks(nbr)[variant]
 
-    run_id = f"{variant}{'-cal' if calendar else ''}-{cache_name}-f{int(round(fraction * 100))}-s{seed}"
+    run_id = f"{variant}{'-cal' if calendar else ''}{'-2l' if layers == 2 else ''}-{cache_name}-f{int(round(fraction * 100))}-s{seed}"
     run_dir = os.path.join(results, run_id)
     os.makedirs(run_dir, exist_ok=True)
 
@@ -165,7 +166,7 @@ def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data
 
     sha = git_sha()
     meta = {"git_sha": sha, "run_id": run_id, "cache": cache_name, "variant": variant, "fraction": fraction,
-            "seed": seed, "calendar": calendar,
+            "seed": seed, "calendar": calendar, "layers": layers,
             "nbr_size_median": float(np.median(sizes)), "nbr_size_min": int(sizes.min()), "nbr_size_max": int(sizes.max()),
             "share_road_edges": float((field & nbr).sum() / field.sum()), **extra, "best_step": out["best_step"], "best_val_mae": out["best_val_mae"],
             "trained_params": sum(p.numel() for p in model.parameters()), "frozen_params": 0,
@@ -188,4 +189,5 @@ if __name__ == "__main__":
     ap.add_argument("--device", default=None)
     ap.add_argument("--seed", type=int, default=GLOBAL_SEED)
     ap.add_argument("--calendar", action="store_true", help="guide C24 P1: time-of-day + historical-average input")
+    ap.add_argument("--layers", type=int, default=1, choices=[1, 2], help="2 = guide Ablation 1")
     print(json.dumps(run(**vars(ap.parse_args())), indent=2, default=str))

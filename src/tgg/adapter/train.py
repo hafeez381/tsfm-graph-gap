@@ -12,7 +12,7 @@ from tgg.seed import seed_everything
 DEFAULTS = {"lr": 1e-3, "wd": 0.0, "batch_windows": 32, "eval_every": 200,
             "max_steps": 20000, "patience_evals": 10, "seed": 651,
             "d": 512, "m": 64, "heads": 4, "H": 12, "val_ids": None, "device": "cpu",
-            "cal": None}
+            "cal": None, "layers": 1}
 
 
 def assert_masked(m: torch.Tensor) -> None:
@@ -85,7 +85,7 @@ def train(cfg: dict) -> dict:
     val_loader = DataLoader(val_ds, batch_size=c["batch_windows"], shuffle=False, collate_fn=_collate)
 
     variant_mask = masks(c["nbr"].to(c["device"]))[c["variant"]]
-    model = Adapter(d=c["d"], m=c["m"], heads=c["heads"], H=c["H"],
+    model = Adapter(d=c["d"], m=c["m"], heads=c["heads"], H=c["H"], layers=c["layers"],
                     n_extra=N_CAL if c["cal"] is not None else 0,
                     n_nodes=c["nbr"].shape[0] if c["variant"] == "gat-learned" else 0).to(c["device"])
     opt = torch.optim.Adam(model.parameters(), lr=c["lr"], weight_decay=c["wd"])
