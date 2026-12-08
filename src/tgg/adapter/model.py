@@ -79,8 +79,8 @@ class Adapter(nn.Module):
     def __init__(self, d: int = 512, m: int = 64, heads: int = 4, H: int = 12, layers: int = 1, n_extra: int = 0,
                  n_nodes: int = 0, topk: int = 10, emb: int = 10):
         super().__init__()
-        if layers != 1:
-            raise NotImplementedError("guide C11/Decision 7 specifies one GAT layer")
+        if layers not in (1, 2):
+            raise NotImplementedError("one GAT layer (Decision 7), or two for guide Ablation 1")
         self.Wp = nn.Linear(d, m)
         self.gat = MaskedGAT(m, heads)
         self.Wg = nn.Linear(m, H)
@@ -98,6 +98,8 @@ class Adapter(nn.Module):
             self.topk = min(topk, n_nodes - 1)
         else:
             self.E1 = self.E2 = None
+        # Ablation 1: a second GAT layer on the same mask reads two hops (m^2 + 2m = 4,224 more parameters).
+        self.gat2 = MaskedGAT(m, heads) if layers == 2 else None
 
     def learned_logits(self) -> torch.Tensor:
         """(N, N) log A, A = softmax over senders of ReLU(E1 E2^T)."""
@@ -123,4 +125,6 @@ class Adapter(nn.Module):
             bias = self.learned_logits()
             mask = mask & self.learned_mask(bias)
         u, alpha = self.gat(z, mask, bias)
+        if self.gat2 is not None:
+            u, alpha = self.gat2(u, mask, bias)                     # alpha: the last layer's weights
         return y0 + s.unsqueeze(-1) * self.Wg(u), alpha

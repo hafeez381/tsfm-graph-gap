@@ -139,3 +139,21 @@ def test_learned_adjacency_gets_gradients():
     full = combine_mask(torch.ones(n, n, dtype=torch.bool), torch.ones(2, n, dtype=torch.bool))
     a(h, y0, torch.ones(2, n), full)[0].abs().sum().backward()
     assert a.E1.grad.abs().sum() > 0 and a.E2.grad.abs().sum() > 0
+
+
+# ---- Ablation 1: two GAT layers ----
+
+def test_two_layer_adapter_has_42060_params_and_starts_at_zero_shot():
+    assert sum(p.numel() for p in Adapter(layers=2).parameters()) == 42060      # 37,836 + m^2 + 2m
+    nbr = _path_graph()
+    g = torch.Generator().manual_seed(5)
+    h, y0, s = torch.randn(1, N, D, generator=g), torch.randn(1, N, H, generator=g), torch.ones(1, N)
+    m = combine_mask(masks(nbr)["gat"], torch.ones(1, N, dtype=torch.bool))
+    a = Adapter(d=D, layers=2)
+    assert torch.equal(a(h, y0, s, m)[0], y0)
+    torch.nn.init.normal_(a.Wg.weight)
+    y = a(h, y0, s, m)[0]
+    h2 = h.clone()
+    h2[0, 4] += 1.0                                                       # 2 hops from sensor 2: now read, 3 hops is not
+    y2 = a(h2, y0, s, m)[0]
+    assert not torch.equal(y[0, 2], y2[0, 2]) and torch.equal(y[0, 1], y2[0, 1])
