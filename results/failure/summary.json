@@ -1,0 +1,200 @@
+{
+  "inputs": {
+    "bolt-zs-L12/test_preds.npz": {
+      "path": "/Users/abdulhafeez/Developer/tsfm-graph-gap/results/kaggle/adapter-matrix-bolt-l12/results/bolt-zs-L12/test_preds.npz",
+      "sha256": "ac4117487724d1b2907f22b92600383f17b188aea677e8758253ae18d8c5c632"
+    },
+    "gat-bolt-L12-f100-s651/test_preds.npz": {
+      "path": "/Users/abdulhafeez/Developer/tsfm-graph-gap/results/kaggle/adapter-matrix-bolt-l12/results/gat-bolt-L12-f100-s651/test_preds.npz",
+      "sha256": "0c8cea7f0b69ca15299a877ad73dfa16dc5eb51a39f6a6e5f5580ed6879f0171"
+    },
+    "mlp-bolt-L12-f100-s651/test_preds.npz": {
+      "path": "/Users/abdulhafeez/Developer/tsfm-graph-gap/results/kaggle/adapter-matrix-bolt-l12/results/mlp-bolt-L12-f100-s651/test_preds.npz",
+      "sha256": "4a1b7ebd4319551ff1c793843f09541ba862de60defd0cac96727380ad16a085"
+    },
+    "gwn-L12-f5-s651/test_preds.npz": {
+      "path": "/Users/abdulhafeez/Developer/tsfm-graph-gap/results/kaggle/train-gwn-l12-f5/results/gwn-L12-f5-s651/test_preds.npz",
+      "sha256": "a110ce584cdbba768f5fd0b23274662bbc5e837889084df2c71178245502a1c9"
+    },
+    "gat-bolt-L12-f100-s651/alpha_test500.npz": {
+      "path": "/Users/abdulhafeez/Developer/tsfm-graph-gap/results/kaggle/adapter-matrix-bolt-l12/results/gat-bolt-L12-f100-s651/alpha_test500.npz",
+      "sha256": "9361a9eff5a5b49fa97629f499bc78a10cf770432105574cef98958cf6b69b0a"
+    }
+  },
+  "missing": [
+    "gwn-L12-f100-s651/test_preds.npz",
+    "gwn-L12-f25-s651/test_preds.npz",
+    "gat-bolt-L12-f100-s651/attn_stats.npz (attention on every test window; 500 windows used)"
+  ],
+  "n_test_days": 24,
+  "spearman_gat_gain_vs_gamma": {
+    "rho": 0.559860940947949,
+    "lo": 0.44924302766853313,
+    "hi": 0.6494866526114458,
+    "h": 12,
+    "n_sensors": 206
+  },
+  "P4_self_weight_dilution": {
+    "steady_windows": {
+      "spearman_rho": 0.08352534601749563,
+      "lo": -0.05574969983995969,
+      "hi": 0.21301959214231342,
+      "n_sensors": 206,
+      "mean_gat_minus_mlp": 0.03443588740324949
+    },
+    "graph_lo_sensors": {
+      "spearman_rho": 0.1979234263465282,
+      "lo": -0.07380632015247038,
+      "hi": 0.4614075079475908,
+      "n_sensors": 68,
+      "mean_gat_minus_mlp": 0.019471886554782717
+    }
+  },
+  "P3_attention_entropy": {
+    "all": {
+      "mean": 0.9845429062843323,
+      "n": 102887
+    },
+    "onset": {
+      "mean": 0.9829189777374268,
+      "n": 5652
+    },
+    "steady": {
+      "mean": 0.9869629740715027,
+      "n": 38394
+    },
+    "graph_hi": {
+      "mean": 0.9845753908157349,
+      "n": 34500
+    },
+    "graph_lo": {
+      "mean": 0.9842198491096497,
+      "n": 33892
+    },
+    "n_windows": 500,
+    "n_days": 2,
+    "trigger_above_0.95": true,
+    "onset_minus_steady": {
+      "diff": -0.004044043630140881,
+      "lo": -0.005698673848572922,
+      "hi": -0.0026228782158553843
+    }
+  },
+  "self_weight": {
+    "mean": 0.09406201541423798,
+    "median_sensor": 0.06881862133741379,
+    "mean_onset": 0.09278817474842072,
+    "mean_steady": 0.08889394253492355,
+    "mean_graph_hi": 0.0641629621386528,
+    "mean_graph_lo": 0.13140220940113068
+  },
+  "P9_upstream_attention": {
+    "n_windows": 500,
+    "n_days": 2,
+    "upstream_share": {
+      "all": 0.49547985196113586,
+      "onset": 0.4741238057613373,
+      "steady": 0.4905359447002411,
+      "onset_minus_steady": {
+        "diff": -0.016412136375079323,
+        "lo": -0.0220895283001441,
+        "hi": -0.01073714902274997
+      }
+    },
+    "excess_over_uniform": {
+      "all": 0.000458211317891255,
+      "onset": -0.009760181419551373,
+      "steady": -0.0008152850205078721,
+      "onset_minus_steady": {
+        "diff": -0.008944896233456857,
+        "lo": -0.009215412273567255,
+        "hi": -0.008753937058909369
+      }
+    }
+  },
+  "events_prereg": [
+    {
+      "t": 29354,
+      "sensor": 62,
+      "day": 15501,
+      "zs_abs_err_60": 67.03936767578125,
+      "attention": "missing: window not in the attention file"
+    },
+    {
+      "t": 30804,
+      "sensor": 20,
+      "day": 15506,
+      "zs_abs_err_60": 64.86276245117188,
+      "attention": "missing: window not in the attention file"
+    },
+    {
+      "t": 29065,
+      "sensor": 82,
+      "day": 15500,
+      "zs_abs_err_60": 64.67904663085938,
+      "attention": "missing: window not in the attention file"
+    },
+    {
+      "t": 29594,
+      "sensor": 127,
+      "day": 15502,
+      "zs_abs_err_60": 64.3270492553711,
+      "attention": "missing: window not in the attention file"
+    },
+    {
+      "t": 32816,
+      "sensor": 145,
+      "day": 15513,
+      "zs_abs_err_60": 64.00846862792969,
+      "attention": "missing: window not in the attention file"
+    }
+  ],
+  "P10_lead_time": {
+    "all_onsets": {
+      "n_events": 5473,
+      "bolt-zs-L12": {
+        "median_lead_min": 5.0,
+        "mean_lead_min": 5.340314136125654,
+        "share_never_flagged": 0.9651014069066326
+      },
+      "mlp-bolt-L12-f100-s651": {
+        "median_lead_min": 5.0,
+        "mean_lead_min": 5.0,
+        "share_never_flagged": 0.9989037091174858
+      },
+      "gat-bolt-L12-f100-s651": {
+        "median_lead_min": 5.0,
+        "mean_lead_min": 6.413043478260869,
+        "share_never_flagged": 0.9915951032340581
+      },
+      "gwn-L12-f5-s651": {
+        "median_lead_min": 5.0,
+        "mean_lead_min": 7.913907284768212,
+        "share_never_flagged": 0.8620500639503015
+      }
+    },
+    "sustained_15min": {
+      "n_events": 2884,
+      "bolt-zs-L12": {
+        "median_lead_min": 5.0,
+        "mean_lead_min": 5.0423728813559325,
+        "share_never_flagged": 0.9590846047156727
+      },
+      "mlp-bolt-L12-f100-s651": {
+        "median_lead_min": 5.0,
+        "mean_lead_min": 5.0,
+        "share_never_flagged": 0.9989597780859917
+      },
+      "gat-bolt-L12-f100-s651": {
+        "median_lead_min": 5.0,
+        "mean_lead_min": 5.172413793103448,
+        "share_never_flagged": 0.9899445214979196
+      },
+      "gwn-L12-f5-s651": {
+        "median_lead_min": 5.0,
+        "mean_lead_min": 7.7818853974122,
+        "share_never_flagged": 0.8124133148404993
+      }
+    }
+  }
+}
