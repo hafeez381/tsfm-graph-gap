@@ -1,12 +1,15 @@
 """Load a traffic dataset from tsl as raw speeds X (zeros = missing), mask M and forward-filled X_filled (Decision 1)."""
 import numpy as np
+import pandas as pd
 
-DATASETS = {"metr_la": "MetrLA"}
+DATASETS = {"metr_la": "MetrLA", "pems_bay": "PemsBay"}
 
 
 def _tsl_dataset(name: str, root: str):
     import tsl.datasets
 
+    if name == "pems_bay":                             # root by keyword: the first positional is mask_zeros (C17)
+        return tsl.datasets.PemsBay(root=root, mask_zeros=True)
     return getattr(tsl.datasets, DATASETS[name])(root=root, impute_zeros=True)
 
 
@@ -21,6 +24,8 @@ def load(name: str, root: str) -> tuple[dict, object]:
     X_filled = ds.dataframe().to_numpy(dtype=np.float32)
     M = ds.mask[..., 0].astype(np.uint8)
     X = X_filled * M                                   # tsl's mask is raw != 0, so this restores the raw zeros
+    if name == "pems_bay":                             # PemsBay fills only reindexed gaps, not zeros (Decision 1)
+        X_filled = pd.DataFrame(X).where(M == 1).ffill().fillna(0).to_numpy(dtype=np.float32)
     idx = ds.index
     tod = ((idx.hour * 60 + idx.minute) / 1440).to_numpy(dtype=np.float32)
     ts = (idx.tz_localize(None).asi8 // 10**9).astype(np.int64)

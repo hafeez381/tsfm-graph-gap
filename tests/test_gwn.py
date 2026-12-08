@@ -70,3 +70,11 @@ def test_lookback_ids_are_oldest_first():
     assert lb[0, -1] == 50
     assert lb[0, 0] == 50 - (L - 1)
     assert np.array_equal(lb[0], np.arange(50 - L + 1, 51))
+
+
+def test_time_budget_stops_and_resume_continues(tmp_path):
+    from scripts.train_gwn import run
+    a = run(1.0, "smoke", "metr_la", "data", str(tmp_path), device="cpu", max_hours=0.0)
+    assert a["meta"]["stopped_by_time"] and a["meta"]["epochs_run"] == 1
+    b = run(1.0, "smoke", "metr_la", "data", str(tmp_path), device="cpu", resume=True)
+    assert not b["meta"]["stopped_by_time"] and b["meta"]["epochs_run"] == 3

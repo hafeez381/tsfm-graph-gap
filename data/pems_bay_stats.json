@@ -1,0 +1,44 @@
+{
+  "T": 52128,
+  "N": 325,
+  "start": "2017-01-01 00:00:00",
+  "end": "2017-06-30 23:55:00",
+  "edges_offdiag": 2369,
+  "edges_symmetric_pairs": 290,
+  "zero_share": 0.0002609552816734695,
+  "leading_zeros_unfilled": 0,
+  "split_steps": {
+    "train": 36490,
+    "val": 5212,
+    "test": 10426
+  },
+  "split_days": {
+    "train": 126.7,
+    "val": 18.1,
+    "test": 36.2
+  },
+  "split_windows": {
+    "train": 36191,
+    "val": 5201,
+    "test": 10415
+  },
+  "train_end": 36490,
+  "val_end": 41702,
+  "nbr_size_median": 13.0,
+  "nbr_size_min": 1,
+  "nbr_size_max": 31,
+  "isolated_sensors": [
+    0,
+    1,
+    39,
+    77,
+    92,
+    282
+  ],
+  "fraction_windows": {
+    "0.05": 1809,
+    "0.25": 9047,
+    "1.0": 36191
+  },
+  "fraction_5pct_days": 6.28
+}
