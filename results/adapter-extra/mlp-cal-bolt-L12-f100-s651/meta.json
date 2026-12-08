@@ -1,0 +1,19 @@
+{
+  "git_sha": "fac11f66d0a330dd1b1a02756b10055b95e06df1",
+  "run_id": "mlp-cal-bolt-L12-f100-s651",
+  "cache": "bolt-L12",
+  "variant": "mlp",
+  "fraction": 1.0,
+  "seed": 651,
+  "calendar": true,
+  "layers": 1,
+  "nbr_size_median": 1.0,
+  "nbr_size_min": 1,
+  "nbr_size_max": 1,
+  "share_road_edges": 1.0,
+  "best_step": 4400,
+  "best_val_mae": 3.145149856063132,
+  "trained_params": 40140,
+  "frozen_params": 0,
+  "wall_seconds": 267.27
+}
