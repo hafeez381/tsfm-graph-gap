@@ -1,23 +1,23 @@
 {
   "inputs": {
     "bolt-zs-L12/test_preds.npz": {
-      "path": "/Users/abdulhafeez/Developer/tsfm-graph-gap/results/kaggle/adapter-matrix-bolt-l12/results/bolt-zs-L12/test_preds.npz",
+      "path": "kaggle/adapter-matrix-bolt-l12/results/bolt-zs-L12/test_preds.npz",
       "sha256": "ac4117487724d1b2907f22b92600383f17b188aea677e8758253ae18d8c5c632"
     },
     "gat-bolt-L12-f100-s651/test_preds.npz": {
-      "path": "/Users/abdulhafeez/Developer/tsfm-graph-gap/results/kaggle/adapter-matrix-bolt-l12/results/gat-bolt-L12-f100-s651/test_preds.npz",
+      "path": "kaggle/adapter-matrix-bolt-l12/results/gat-bolt-L12-f100-s651/test_preds.npz",
       "sha256": "0c8cea7f0b69ca15299a877ad73dfa16dc5eb51a39f6a6e5f5580ed6879f0171"
     },
     "mlp-bolt-L12-f100-s651/test_preds.npz": {
-      "path": "/Users/abdulhafeez/Developer/tsfm-graph-gap/results/kaggle/adapter-matrix-bolt-l12/results/mlp-bolt-L12-f100-s651/test_preds.npz",
+      "path": "kaggle/adapter-matrix-bolt-l12/results/mlp-bolt-L12-f100-s651/test_preds.npz",
       "sha256": "4a1b7ebd4319551ff1c793843f09541ba862de60defd0cac96727380ad16a085"
     },
     "gwn-L12-f5-s651/test_preds.npz": {
-      "path": "/Users/abdulhafeez/Developer/tsfm-graph-gap/results/kaggle/train-gwn-l12-f5/results/gwn-L12-f5-s651/test_preds.npz",
+      "path": "kaggle/train-gwn-l12-f5/results/gwn-L12-f5-s651/test_preds.npz",
       "sha256": "a110ce584cdbba768f5fd0b23274662bbc5e837889084df2c71178245502a1c9"
     },
     "gat-bolt-L12-f100-s651/alpha_test500.npz": {
-      "path": "/Users/abdulhafeez/Developer/tsfm-graph-gap/results/kaggle/adapter-matrix-bolt-l12/results/gat-bolt-L12-f100-s651/alpha_test500.npz",
+      "path": "kaggle/adapter-matrix-bolt-l12/results/gat-bolt-L12-f100-s651/alpha_test500.npz",
       "sha256": "9361a9eff5a5b49fa97629f499bc78a10cf770432105574cef98958cf6b69b0a"
     }
   },
