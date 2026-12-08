@@ -1,0 +1,19 @@
+{
+  "git_sha": "78f332b7443b9d62af059f8ddf6fcdef3c5c3783",
+  "run_id": "gat-bolt-L12-pems-f100-s651",
+  "cache": "bolt-L12-pems",
+  "variant": "gat",
+  "fraction": 1.0,
+  "seed": 651,
+  "calendar": false,
+  "layers": 1,
+  "nbr_size_median": 13.0,
+  "nbr_size_min": 1,
+  "nbr_size_max": 31,
+  "share_road_edges": 1.0,
+  "best_step": 11800,
+  "best_val_mae": 2.4354719174606343,
+  "trained_params": 37836,
+  "frozen_params": 0,
+  "wall_seconds": 864.87
+}
