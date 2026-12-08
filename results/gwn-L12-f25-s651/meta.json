@@ -11,5 +11,10 @@
     "mean": 58.43428039550781,
     "std": 13.099793434143066
   },
-  "wall_seconds": 3223.67
+  "wall_seconds": 3223.67,
+  "rescore": {
+    "test_preds_origin": "kaggle:ihuzafaone/tgg-train-gwn-l12-f25",
+    "test_preds_sha256": "994003c27d4d2966655bad0580a78c3762ad78931b493b5dc6b6faf99bfbee91",
+    "populations_sha256": "843a1138868662b98adc513093349eab871dba24e8f637cefcbe233b85814c26"
+  }
 }
