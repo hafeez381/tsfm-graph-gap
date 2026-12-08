@@ -132,6 +132,8 @@ def _figure(curves: list[dict], flats: dict, fig_dir: str) -> str:
                     ls="--" if "L288" in prefix else "-")
     for i, (label, m, _, _) in enumerate(flats.values()):
         ax.axhline(m, color=str(0.3 + 0.2 * i), lw=0.8, ls=":", label=label)
+    lo, hi = ax.get_ylim()                                             # axhline does not widen the limits
+    ax.set_ylim(min([lo] + [v[1] for v in flats.values()]) - 0.1, max([hi] + [v[1] for v in flats.values()]) + 0.1)
     ax.set_xscale("log")
     ax.set_xticks(FRACTIONS, [f"{f}%" for f in FRACTIONS])
     ax.set_xlabel("Training fraction")
