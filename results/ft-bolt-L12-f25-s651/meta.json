@@ -1,0 +1,13 @@
+{
+  "git_sha": "78f332b7443b9d62af059f8ddf6fcdef3c5c3783",
+  "run_id": "ft-bolt-L12-f25-s651",
+  "fraction": 0.25,
+  "seed": 651,
+  "best_step": 5000,
+  "best_val_mae": 3.8287265300750732,
+  "n_train_sensor_windows": 1176156,
+  "n_dropped_flat_windows": 49698,
+  "trained_params": 47718016,
+  "frozen_params": 0,
+  "wall_seconds": 1125.44
+}
