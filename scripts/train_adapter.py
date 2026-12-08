@@ -133,7 +133,8 @@ def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data
     out = train(cfg)
 
     model = Adapter(d=DEFAULTS["d"], m=DEFAULTS["m"], heads=DEFAULTS["heads"], H=DEFAULTS["H"], layers=layers,
-                    n_extra=N_CAL if calendar else 0, n_nodes=len(nbr_np) if variant == "gat-learned" else 0)
+                    n_extra=N_CAL if calendar else 0, n_nodes=len(nbr_np) if variant == "gat-learned" else 0,
+                    gatv2=variant == "gatv2")
     model.load_state_dict(out["best_state"])
     variant_mask = masks(nbr)[variant]
 
@@ -179,7 +180,7 @@ def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", required=True, dest="cache_name")
-    ap.add_argument("--variant", required=True, choices=["gat", "mlp", "full", "gat-hop2", "gat-hop3", "gat-learned"])
+    ap.add_argument("--variant", required=True, choices=["gat", "mlp", "full", "gat-hop2", "gat-hop3", "gat-learned", "gatv2"])
     ap.add_argument("--fraction", type=float, required=True)
     ap.add_argument("--mode", default="smoke", choices=["smoke", "full"])
     ap.add_argument("--ds", default="metr_la")
