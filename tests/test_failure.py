@@ -85,3 +85,11 @@ def test_onset_event_and_lead_time():
     yhat[40 - 1 - 20, 0, 0] = 100.0                                    # the last forecast misses: never flagged
     assert np.isnan(fa.lead_times(yhat, t, ev, v)).all()
     assert np.isnan(fa.lead_times(np.full_like(yhat, 100.0), t, ev, v)).all()
+
+
+def test_attention_stats_smoke(tmp_path):
+    from scripts import attention_stats
+    meta = attention_stats.run("smoke", "gat-bolt-L12-f100-s651", None, "data", str(tmp_path / "cache"), str(tmp_path / "res"))
+    z = np.load(tmp_path / "res" / "_smoke_attn" / "attn_stats.npz")
+    assert meta["n_windows"] == len(z["t"]) > 0 and z["rel_entropy"].shape == (len(z["t"]), 10)
+    assert np.all(z["self"] + z["up"] + z["down"] <= 1 + 1e-5)
