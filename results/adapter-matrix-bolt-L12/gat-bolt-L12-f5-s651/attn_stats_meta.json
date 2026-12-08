@@ -1,0 +1,6 @@
+{
+  "git_sha": "980b4f65a3d8794f9309abc9ef6d9e58cdd8cd1d",
+  "run_id": "gat-bolt-L12-f5-s651",
+  "n_windows": 6843,
+  "alpha_max_abs_diff_vs_alpha_test500_first_batch": 0.00024271011352539062
+}
