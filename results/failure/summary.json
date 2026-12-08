@@ -1,7 +1,7 @@
 {
   "inputs": {
     "bolt-zs-L12/test_preds.npz": {
-      "path": "kaggle/adapter-matrix-bolt-l12/results/bolt-zs-L12/test_preds.npz",
+      "path": "kaggle/attention-stats-bolt-l12/results/bolt-zs-L12/test_preds.npz",
       "sha256": "ac4117487724d1b2907f22b92600383f17b188aea677e8758253ae18d8c5c632"
     },
     "gat-bolt-L12-f100-s651/test_preds.npz": {
@@ -24,14 +24,12 @@
       "path": "kaggle/train-gwn-l12-f5/results/gwn-L12-f5-s651/test_preds.npz",
       "sha256": "a110ce584cdbba768f5fd0b23274662bbc5e837889084df2c71178245502a1c9"
     },
-    "gat-bolt-L12-f100-s651/alpha_test500.npz": {
-      "path": "kaggle/adapter-matrix-bolt-l12/results/gat-bolt-L12-f100-s651/alpha_test500.npz",
-      "sha256": "9361a9eff5a5b49fa97629f499bc78a10cf770432105574cef98958cf6b69b0a"
+    "gat-bolt-L12-f100-s651/attn_stats.npz": {
+      "path": "kaggle/attention-stats-bolt-l12/results/gat-bolt-L12-f100-s651/attn_stats.npz",
+      "sha256": "ce90b930c4d1b3c7db4c6743264ddf572035654b6eca5a75ba57ed401bd34024"
     }
   },
-  "missing": [
-    "gat-bolt-L12-f100-s651/attn_stats.npz (attention on every test window; 500 windows used)"
-  ],
+  "missing": [],
   "n_test_days": 24,
   "spearman_gat_gain_vs_gamma": {
     "rho": 0.559860940947949,
@@ -58,63 +56,63 @@
   },
   "P3_attention_entropy": {
     "all": {
-      "mean": 0.9845429062843323,
-      "n": 102887
+      "mean": 0.9847614169120789,
+      "n": 1300089
     },
     "onset": {
-      "mean": 0.9829189777374268,
-      "n": 5652
+      "mean": 0.9817010164260864,
+      "n": 59993
     },
     "steady": {
-      "mean": 0.9869629740715027,
-      "n": 38394
+      "mean": 0.9872188568115234,
+      "n": 507096
     },
     "graph_hi": {
-      "mean": 0.9845753908157349,
-      "n": 34500
+      "mean": 0.9845555424690247,
+      "n": 435528
     },
     "graph_lo": {
-      "mean": 0.9842198491096497,
-      "n": 33892
+      "mean": 0.9846816062927246,
+      "n": 429108
     },
-    "n_windows": 500,
-    "n_days": 2,
+    "n_windows": 6843,
+    "n_days": 24,
     "trigger_above_0.95": true,
     "onset_minus_steady": {
-      "diff": -0.004044043630140881,
-      "lo": -0.005698673848572922,
-      "hi": -0.0026228782158553843
+      "diff": -0.005517859521634083,
+      "lo": -0.006008676787695957,
+      "hi": -0.005033706050666528
     }
   },
   "self_weight": {
-    "mean": 0.09406201541423798,
-    "median_sensor": 0.06881862133741379,
-    "mean_onset": 0.09278817474842072,
-    "mean_steady": 0.08889394253492355,
-    "mean_graph_hi": 0.0641629621386528,
-    "mean_graph_lo": 0.13140220940113068
+    "mean": 0.1636808216571808,
+    "median_sensor": 0.14129948616027832,
+    "mean_onset": 0.09596918523311615,
+    "mean_steady": 0.08775762468576431,
+    "mean_graph_hi": 0.13726507127285004,
+    "mean_graph_lo": 0.19618670642375946
   },
   "P9_upstream_attention": {
-    "n_windows": 500,
-    "n_days": 2,
+    "n_windows": 6843,
+    "n_days": 24,
     "upstream_share": {
-      "all": 0.49547985196113586,
-      "onset": 0.4741238057613373,
-      "steady": 0.4905359447002411,
+      "all": 0.49710407853126526,
+      "onset": 0.4798288345336914,
+      "steady": 0.491325706243515,
       "onset_minus_steady": {
-        "diff": -0.016412136375079323,
-        "lo": -0.0220895283001441,
-        "hi": -0.01073714902274997
+        "diff": -0.011496804988269882,
+        "lo": -0.015441127901334102,
+        "hi": -0.0067612389791125126
       }
     },
     "excess_over_uniform": {
-      "all": 0.000458211317891255,
-      "onset": -0.009760181419551373,
-      "steady": -0.0008152850205078721,
+      "all": 2.0746878362842835e-05,
+      "onset": -0.011710030026733875,
+      "steady": -0.0007610161555930972,
       "onset_minus_steady": {
-        "diff": -0.008944896233456857,
-        "lo": -0.009215412273567255,
-        "hi": -0.008753937058909369
+        "diff": -0.010949013511589615,
+        "lo": -0.01219767411372314,
+        "hi": -0.009675307563524858
       }
     }
   },
@@ -124,35 +122,50 @@
       "sensor": 62,
       "day": 15501,
       "zs_abs_err_60": 67.03936767578125,
-      "attention": "missing: window not in the attention file"
+      "upstream_share": 0.5007110834121704,
+      "uniform_upstream_share": 0.5,
+      "self_weight": 0.0791638046503067,
+      "rel_entropy": 0.9955329895019531
     },
     {
       "t": 30804,
       "sensor": 20,
       "day": 15506,
       "zs_abs_err_60": 64.86276245117188,
-      "attention": "missing: window not in the attention file"
+      "upstream_share": 0.39585593342781067,
+      "uniform_upstream_share": 0.4615384638309479,
+      "self_weight": 0.04119362309575081,
+      "rel_entropy": 0.9802917242050171
     },
     {
       "t": 29065,
       "sensor": 82,
       "day": 15500,
       "zs_abs_err_60": 64.67904663085938,
-      "attention": "missing: window not in the attention file"
+      "upstream_share": 0.7134700417518616,
+      "uniform_upstream_share": 0.692307710647583,
+      "self_weight": 0.042836397886276245,
+      "rel_entropy": 0.991684079170227
     },
     {
       "t": 29594,
       "sensor": 127,
       "day": 15502,
       "zs_abs_err_60": 64.3270492553711,
-      "attention": "missing: window not in the attention file"
+      "upstream_share": 0.31169596314430237,
+      "uniform_upstream_share": 0.4000000059604645,
+      "self_weight": 0.0406334362924099,
+      "rel_entropy": 0.977873682975769
     },
     {
       "t": 32816,
       "sensor": 145,
       "day": 15513,
       "zs_abs_err_60": 64.00846862792969,
-      "attention": "missing: window not in the attention file"
+      "upstream_share": 0.4135509729385376,
+      "uniform_upstream_share": 0.3076923191547394,
+      "self_weight": 0.06292704492807388,
+      "rel_entropy": 0.9746256470680237
     }
   ],
   "P10_lead_time": {
