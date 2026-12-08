@@ -42,7 +42,7 @@ if populations.returncode:
 cache_root = os.path.join(OUT, "cache")
 os.makedirs(os.path.join(cache_root, "bolt-L288"), exist_ok=True)
 for split in ("train", "val", "test"):
-    hit = glob.glob(f"/kaggle/input/*cache-bolt-l288-{split}*")
+    hit = glob.glob(f"/kaggle/input/**/*cache-bolt-l288-{split}*", recursive=True)
     if len(hit) != 1:
         sys.exit(f"expected exactly one bolt-L288 {split} cache dataset, found {hit}")
     os.symlink(hit[0], os.path.join(cache_root, "bolt-L288", split))
