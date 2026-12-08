@@ -1,0 +1,13 @@
+run,trained_params,frozen_params,train_wall_s,cache_share_s,total_gpu_s,reportable
+gat-bolt-L12-f5-s651,37836,0,225.49,165.6,391.1,True
+gat-bolt-L12-f25-s651,37836,0,378.15,234.2,612.3,True
+gat-bolt-L12-f100-s651,37836,0,402.54,491.3,893.9,True
+mlp-bolt-L12-f5-s651,37836,0,240.89,165.6,406.5,True
+mlp-bolt-L12-f25-s651,37836,0,361.95,234.2,596.1,True
+mlp-bolt-L12-f100-s651,37836,0,240.05,491.3,731.4,True
+full-bolt-L12-f5-s651,37836,0,154.84,165.6,320.5,True
+full-bolt-L12-f25-s651,37836,0,241.12,234.2,475.3,True
+full-bolt-L12-f100-s651,37836,0,320.46,491.3,811.8,True
+gwn-L12-f5-s651,301208,0,1115.75,,1115.8,True
+gwn-L12-f25-s651,301208,0,3223.67,,3223.7,True
+gwn-L12-f100-s651,301208,0,14127.7,,14127.7,True

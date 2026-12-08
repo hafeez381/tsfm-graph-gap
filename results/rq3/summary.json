@@ -1,0 +1,48 @@
+{
+  "missing": [
+    "gat-bolt-L288-f5-s651",
+    "gat-bolt-L288-f25-s651",
+    "gat-bolt-L288-f100-s651",
+    "mlp-bolt-L288-f5-s651",
+    "mlp-bolt-L288-f25-s651",
+    "mlp-bolt-L288-f100-s651",
+    "full-bolt-L288-f5-s651",
+    "full-bolt-L288-f25-s651",
+    "full-bolt-L288-f100-s651",
+    "patchtst-L12-f5-s651",
+    "patchtst-L12-f25-s651",
+    "patchtst-L12-f100-s651",
+    "ft-bolt-L12-f5-s651",
+    "ft-bolt-L12-f25-s651",
+    "ft-bolt-L12-f100-s651"
+  ],
+  "n_curve_points": 12,
+  "flat_lines": {
+    "bolt-zs-L12": {
+      "label": "Zero-shot Chronos-Bolt",
+      "mae60": 5.932574954143413,
+      "lo": 5.41379290869955,
+      "hi": 6.371720407786832
+    },
+    "hist-avg-metr_la": {
+      "label": "Historical average",
+      "mae60": 4.186403056221006,
+      "lo": 3.9219673536618256,
+      "hi": 4.436281250858926
+    },
+    "last-value-metr_la": {
+      "label": "Last value",
+      "mae60": 5.338006018441372,
+      "lo": 4.924293783006112,
+      "hi": 5.687087644025737
+    }
+  },
+  "H4": {
+    "fraction_pct": 5,
+    "gat_minus": "gwn-L12",
+    "diff": 1.1050279877265572,
+    "lo": 0.9415498151600807,
+    "hi": 1.2516116957689154,
+    "supported": false
+  }
+}
