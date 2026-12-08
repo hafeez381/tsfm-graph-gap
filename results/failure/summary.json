@@ -12,6 +12,14 @@
       "path": "kaggle/adapter-matrix-bolt-l12/results/mlp-bolt-L12-f100-s651/test_preds.npz",
       "sha256": "4a1b7ebd4319551ff1c793843f09541ba862de60defd0cac96727380ad16a085"
     },
+    "gwn-L12-f100-s651/test_preds.npz": {
+      "path": "results/gwn-L12-f100-s651/test_preds.npz",
+      "sha256": "8fcfd97ef2b3282cb44cc7e0a5cd43e6bde685cb4115106790d0ac30bb7dee3d"
+    },
+    "gwn-L12-f25-s651/test_preds.npz": {
+      "path": "results/gwn-L12-f25-s651/test_preds.npz",
+      "sha256": "994003c27d4d2966655bad0580a78c3762ad78931b493b5dc6b6faf99bfbee91"
+    },
     "gwn-L12-f5-s651/test_preds.npz": {
       "path": "kaggle/train-gwn-l12-f5/results/gwn-L12-f5-s651/test_preds.npz",
       "sha256": "a110ce584cdbba768f5fd0b23274662bbc5e837889084df2c71178245502a1c9"
@@ -22,8 +30,6 @@
     }
   },
   "missing": [
-    "gwn-L12-f100-s651/test_preds.npz",
-    "gwn-L12-f25-s651/test_preds.npz",
     "gat-bolt-L12-f100-s651/attn_stats.npz (attention on every test window; 500 windows used)"
   ],
   "n_test_days": 24,
@@ -167,6 +173,16 @@
         "mean_lead_min": 6.413043478260869,
         "share_never_flagged": 0.9915951032340581
       },
+      "gwn-L12-f100-s651": {
+        "median_lead_min": 5.0,
+        "mean_lead_min": 13.371246587807097,
+        "share_never_flagged": 0.799196053352823
+      },
+      "gwn-L12-f25-s651": {
+        "median_lead_min": 5.0,
+        "mean_lead_min": 11.906653426017876,
+        "share_never_flagged": 0.8160058468847067
+      },
       "gwn-L12-f5-s651": {
         "median_lead_min": 5.0,
         "mean_lead_min": 7.913907284768212,
@@ -189,6 +205,16 @@
         "median_lead_min": 5.0,
         "mean_lead_min": 5.172413793103448,
         "share_never_flagged": 0.9899445214979196
+      },
+      "gwn-L12-f100-s651": {
+        "median_lead_min": 5.0,
+        "mean_lead_min": 14.088729016786571,
+        "share_never_flagged": 0.7108183079056866
+      },
+      "gwn-L12-f25-s651": {
+        "median_lead_min": 5.0,
+        "mean_lead_min": 12.313725490196079,
+        "share_never_flagged": 0.734743411927878
       },
       "gwn-L12-f5-s651": {
         "median_lead_min": 5.0,

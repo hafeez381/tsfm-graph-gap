@@ -11,5 +11,12 @@
     "mean": 58.43428039550781,
     "std": 13.099793434143066
   },
-  "wall_seconds": 14127.7
+  "wall_seconds": 14127.7,
+  "rescore": {
+    "test_preds_origin": "kaggle:ihuzafaone/tgg-train-gwn-l12-f100",
+    "test_preds_sha256": "8fcfd97ef2b3282cb44cc7e0a5cd43e6bde685cb4115106790d0ac30bb7dee3d",
+    "best_pt_origin": "kaggle:ihuzafaone/tgg-train-gwn-l12-f100",
+    "best_pt_sha256": "b08b61bb53bfef8cef74ea23ff2e76695464839c954ce0c48a80bf59a70ced5b",
+    "populations_sha256": "843a1138868662b98adc513093349eab871dba24e8f637cefcbe233b85814c26"
+  }
 }
