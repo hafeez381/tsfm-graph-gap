@@ -144,7 +144,7 @@ def _adapter(ckpt: str | None, device) -> Adapter:
 # ---------- run ----------
 
 def run(mode: str, ds: str, data: str, cache_root: str, cache_name: str, results: str, gat_ckpt, mlp_ckpt,
-        gwn_ckpt, device=None) -> dict:
+        gwn_ckpt, device=None, gwn_ref=None) -> dict:
     t0 = time.time()
     seed_everything(GLOBAL_SEED)
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
