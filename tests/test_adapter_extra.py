@@ -71,3 +71,71 @@ def test_calendar_training_starts_at_zero_shot(tmp_path):
                     M[future].transpose(0, 2, 1).astype(bool))
     assert abs(out["history"][0]["val_mae"] - zs) < 1e-4
     assert "Wc.weight" in out["best_state"]
+
+
+# ---- P8: 2- and 3-hop neighbourhoods of the symmetric road graph ----
+
+def _path_graph(n=N):
+    """A path 0-1-2-...: k hops reach exactly |i - j| <= k."""
+    i = torch.arange(n)
+    return (i[:, None] - i[None, :]).abs() <= 1
+
+
+def test_hop_masks_grow_and_match_graph_distance():
+    from tgg.adapter.model import hop_mask
+    nbr = _path_graph()
+    i = torch.arange(N)
+    mk = masks(nbr)
+    assert torch.equal(hop_mask(nbr, 1), nbr)                             # the 1-hop point is job J12's GAT
+    for k, name in ((2, "gat-hop2"), (3, "gat-hop3")):
+        assert torch.equal(mk[name], (i[:, None] - i[None, :]).abs() <= k)
+    r = _nbr()                                                            # any graph: 1 ⊆ 2 ⊆ 3, strictly where it can grow
+    g = torch.zeros(N, N, dtype=torch.bool)
+    g[0, 1] = g[1, 0] = g[1, 2] = g[2, 1] = True
+    g |= torch.eye(N, dtype=torch.bool)
+    for graph in (r, g, _path_graph()):
+        m1, m2, m3 = graph, masks(graph)["gat-hop2"], masks(graph)["gat-hop3"]
+        assert (m1 <= m2).all() and (m2 <= m3).all() and torch.equal(m2, m2.T)
+    assert masks(g)["gat-hop2"][0, 2] and not g[0, 2]
+
+
+def test_hop_variant_only_reads_its_neighbourhood():
+    nbr = _path_graph()
+    g = torch.Generator().manual_seed(2)
+    h, y0, s = torch.randn(1, N, D, generator=g), torch.randn(1, N, H, generator=g), torch.ones(1, N)
+    m = combine_mask(masks(nbr)["gat-hop2"], torch.ones(1, N, dtype=torch.bool))
+    a = Adapter(d=D)
+    torch.nn.init.normal_(a.Wg.weight)
+    y, _ = a(h, y0, s, m)
+    h2 = h.clone()
+    h2[0, 5] += 1.0                                                       # sensor 5 is 3 hops from sensor 2
+    y2, _ = a(h2, y0, s, m)
+    assert torch.equal(y[0, 2], y2[0, 2]) and not torch.equal(y[0, 3], y2[0, 3])
+
+
+# ---- P5: learned top-10 adjacency ----
+
+def test_learned_mask_has_exactly_k_plus_self_per_row_and_attention_stays_inside():
+    n, B = 30, 2
+    a = Adapter(d=D, n_nodes=n)
+    lm = a.learned_mask()
+    assert lm.shape == (n, n) and (lm.sum(1) == 11).all() and lm.diagonal().all()
+    assert sum(p.numel() for p in a.parameters()) == sum(p.numel() for p in Adapter(d=D).parameters()) + 2 * n * 10
+    g = torch.Generator().manual_seed(3)
+    h, y0, s = torch.randn(B, n, D, generator=g), torch.randn(B, n, H, generator=g), torch.ones(B, n)
+    full = combine_mask(masks(torch.eye(n, dtype=torch.bool))["gat-learned"], torch.ones(B, n, dtype=torch.bool))
+    yhat, alpha = a(h, y0, s, full)
+    assert torch.equal(yhat, y0)                                          # A3 still holds
+    assert (alpha[:, :, ~lm] == 0).all()
+    torch.testing.assert_close(alpha.sum(-1), torch.ones_like(alpha.sum(-1)))
+
+
+def test_learned_adjacency_gets_gradients():
+    n = 30
+    a = Adapter(d=D, n_nodes=n)
+    torch.nn.init.normal_(a.Wg.weight)
+    g = torch.Generator().manual_seed(4)
+    h, y0 = torch.randn(2, n, D, generator=g), torch.randn(2, n, H, generator=g)
+    full = combine_mask(torch.ones(n, n, dtype=torch.bool), torch.ones(2, n, dtype=torch.bool))
+    a(h, y0, torch.ones(2, n), full)[0].abs().sum().backward()
+    assert a.E1.grad.abs().sum() > 0 and a.E2.grad.abs().sum() > 0

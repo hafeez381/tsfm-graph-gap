@@ -132,7 +132,7 @@ def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data
     out = train(cfg)
 
     model = Adapter(d=DEFAULTS["d"], m=DEFAULTS["m"], heads=DEFAULTS["heads"], H=DEFAULTS["H"],
-                    n_extra=N_CAL if calendar else 0)
+                    n_extra=N_CAL if calendar else 0, n_nodes=len(nbr_np) if variant == "gat-learned" else 0)
     model.load_state_dict(out["best_state"])
     variant_mask = masks(nbr)[variant]
 
@@ -150,13 +150,24 @@ def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data
     attn = _attention_on_fixed_windows(model, variant_mask, cache_dir, X, M, cal=cal)
     np.savez(os.path.join(run_dir, "alpha_test500.npz"), **attn)
     torch.save(out["best_state"], os.path.join(run_dir, "best.pt"))
+    with torch.no_grad():                                 # the receptive field each sensor reads (C24: P8 sizes, P5 mask)
+        field = model.learned_mask() if model.E1 is not None else masks(nbr)[variant] | torch.eye(len(nbr_np), dtype=torch.bool)
+    sizes = field.sum(1).numpy()
+    extra = {}
+    if variant.startswith("gat-hop"):                     # C24 check: k hops strictly contain 1 hop for every sensor
+        extra["n_sensors_not_grown"] = int((sizes == (nbr | torch.eye(len(nbr_np), dtype=torch.bool)).sum(1).numpy()).sum())
+    if model.E1 is not None:
+        np.savez(os.path.join(run_dir, "learned_adj.npz"), mask=field.numpy(),
+                 log_A=model.learned_logits().detach().numpy())
     with open(os.path.join(run_dir, "log.jsonl"), "w") as f:
         for row in out["history"]:
             f.write(json.dumps(row) + "\n")
 
     sha = git_sha()
     meta = {"git_sha": sha, "run_id": run_id, "cache": cache_name, "variant": variant, "fraction": fraction,
-            "seed": seed, "calendar": calendar, "best_step": out["best_step"], "best_val_mae": out["best_val_mae"],
+            "seed": seed, "calendar": calendar,
+            "nbr_size_median": float(np.median(sizes)), "nbr_size_min": int(sizes.min()), "nbr_size_max": int(sizes.max()),
+            "share_road_edges": float((field & nbr).sum() / field.sum()), **extra, "best_step": out["best_step"], "best_val_mae": out["best_val_mae"],
             "trained_params": sum(p.numel() for p in model.parameters()), "frozen_params": 0,
             "wall_seconds": round(time.time() - t0, 2)}
     with open(os.path.join(run_dir, "meta.json"), "w") as f:
@@ -167,7 +178,7 @@ def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", required=True, dest="cache_name")
-    ap.add_argument("--variant", required=True, choices=["gat", "mlp", "full"])
+    ap.add_argument("--variant", required=True, choices=["gat", "mlp", "full", "gat-hop2", "gat-hop3", "gat-learned"])
     ap.add_argument("--fraction", type=float, required=True)
     ap.add_argument("--mode", default="smoke", choices=["smoke", "full"])
     ap.add_argument("--ds", default="metr_la")

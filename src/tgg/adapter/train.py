@@ -86,7 +86,8 @@ def train(cfg: dict) -> dict:
 
     variant_mask = masks(c["nbr"].to(c["device"]))[c["variant"]]
     model = Adapter(d=c["d"], m=c["m"], heads=c["heads"], H=c["H"],
-                    n_extra=N_CAL if c["cal"] is not None else 0).to(c["device"])
+                    n_extra=N_CAL if c["cal"] is not None else 0,
+                    n_nodes=c["nbr"].shape[0] if c["variant"] == "gat-learned" else 0).to(c["device"])
     opt = torch.optim.Adam(model.parameters(), lr=c["lr"], weight_decay=c["wd"])
 
     init_val_mae = validate(model, variant_mask, val_loader)
