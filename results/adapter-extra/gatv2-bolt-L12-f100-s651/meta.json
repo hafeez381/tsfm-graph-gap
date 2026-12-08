@@ -1,0 +1,19 @@
+{
+  "git_sha": "0493d142af37784a89fe2703b92f55e710c42f0a",
+  "run_id": "gatv2-bolt-L12-f100-s651",
+  "cache": "bolt-L12",
+  "variant": "gatv2",
+  "fraction": 1.0,
+  "seed": 651,
+  "calendar": false,
+  "layers": 1,
+  "nbr_size_median": 15.0,
+  "nbr_size_min": 1,
+  "nbr_size_max": 26,
+  "share_road_edges": 1.0,
+  "best_step": 10600,
+  "best_val_mae": 3.6040284181652398,
+  "trained_params": 37772,
+  "frozen_params": 0,
+  "wall_seconds": 767.07
+}
