@@ -1,0 +1,17 @@
+{
+  "git_sha": "78f332b7443b9d62af059f8ddf6fcdef3c5c3783",
+  "run_id": "gwn-L12-f100-s651-pems",
+  "fraction": 1.0,
+  "seed": 651,
+  "best_epoch": 88,
+  "best_val_mae": 1.627368074299306,
+  "stopped_by_time": false,
+  "epochs_run": 100,
+  "trained_params": 303568,
+  "frozen_params": 0,
+  "scaler": {
+    "mean": 62.73905944824219,
+    "std": 9.432887077331543
+  },
+  "wall_seconds": 36668.42
+}
