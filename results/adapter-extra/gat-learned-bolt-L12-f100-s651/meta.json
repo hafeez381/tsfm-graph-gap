@@ -1,0 +1,19 @@
+{
+  "git_sha": "655a726b4099ec436538cd124655e37891559435",
+  "run_id": "gat-learned-bolt-L12-f100-s651",
+  "cache": "bolt-L12",
+  "variant": "gat-learned",
+  "fraction": 1.0,
+  "seed": 651,
+  "calendar": false,
+  "layers": 1,
+  "nbr_size_median": 11.0,
+  "nbr_size_min": 11,
+  "nbr_size_max": 11,
+  "share_road_edges": 0.15985946357250214,
+  "best_step": 11200,
+  "best_val_mae": 3.6404519210763513,
+  "trained_params": 41976,
+  "frozen_params": 0,
+  "wall_seconds": 448.24
+}
