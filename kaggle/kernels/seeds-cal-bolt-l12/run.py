@@ -1,0 +1,71 @@
+"""Kaggle entry point for S2 extra seeds (brief-seeds.md): calendar + historical-average MLP and GAT
+adapters on bolt-L12, METR-LA, L = 12, 100%, seeds 652 and 653, identical hyperparameters to J17 seed 651.
+Rebuilds the bolt-L12 cache once and loops over seeds 652 and 653.
+
+If the Kaggle secret HF_TOKEN is attached, each run's best.pt, log.jsonl and meta.json are pushed to the private
+repo <hf-user>/tgg-adapter-extra with tgg.ckpt.push (sha256-verified). Without it the kernel warns and runs on;
+the off-VM copies are then Kaggle's saved output and the runner's download.
+
+Fetch the output with `kaggle kernels output <user>/tgg-seeds-cal-bolt-l12
+-p results/kaggle/seeds-cal-bolt-l12 --file-pattern "^(COMMIT|results/)"`; the runs are under results/seeds/.
+"""
+import glob
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+
+OUT, CODE = "/kaggle/working", "/tmp/code"
+SEEDS = (652, 653)
+
+found = glob.glob("/kaggle/input/**/code.tgz", recursive=True)
+if len(found) != 1:
+    sys.exit(f"expected exactly one code.tgz under /kaggle/input, found {found}")
+os.makedirs(CODE, exist_ok=True)
+with tarfile.open(found[0]) as tar:
+    tar.extractall(CODE, filter="data")
+shutil.copy(os.path.join(os.path.dirname(found[0]), "COMMIT"), OUT)
+print("commit", open(os.path.join(OUT, "COMMIT")).read().strip(), flush=True)
+
+import torch  # noqa: E402
+pyg = f"https://data.pyg.org/whl/torch-{torch.__version__.split('+')[0]}+{torch.version.cuda and 'cu' + torch.version.cuda.replace('.', '') or 'cpu'}.html"
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-f", pyg, "-e", f"{CODE}[stgnn,tsfm]"], check=True)
+subprocess.run(["nvidia-smi"])
+
+sys.path.insert(0, os.path.join(CODE, "src"))
+from tgg.ckpt import kaggle_hf_repo  # noqa: E402
+HF_REPO = kaggle_hf_repo()
+HF_ARGS = ["--hf-repo", HF_REPO] if HF_REPO else []
+
+env = dict(os.environ, OUT_DIR=OUT, PYTHONPATH=CODE)
+data_dir = os.path.join(OUT, "data")
+build_data = subprocess.run([sys.executable, "-u", "-m", "scripts.build_data", "--dataset", "metr_la",
+                              "--out", data_dir], cwd=CODE, env=env)
+if build_data.returncode:
+    sys.exit(build_data.returncode)
+
+populations = subprocess.run([sys.executable, "-u", "-m", "scripts.build_populations", "--ds", "metr_la",
+                              "--data", data_dir, "--results", os.path.join(OUT, "results")], cwd=CODE, env=env)
+if populations.returncode:
+    sys.exit(populations.returncode)
+
+cache_root = os.path.join(OUT, "cache")
+build_cache = subprocess.run(
+    [sys.executable, "-u", "-m", "scripts.build_cache", "--mode", "full", "--split", "all",
+     "--device", "cuda", "--data", data_dir, "--out", cache_root, "--results", os.path.join(OUT, "results")],
+    cwd=CODE, env=env)
+if build_cache.returncode:
+    sys.exit(build_cache.returncode)
+
+results_dir = os.path.join(OUT, "results", "seeds")
+for seed in SEEDS:
+    print(f"=== S2 calendar seed {seed} ===", flush=True)
+    res = subprocess.run(
+        [sys.executable, "-u", "-m", "scripts.run_adapter_matrix", "--cache", "bolt-L12",
+         "--variants", "mlp,gat", "--fractions", "1.0", "--calendar", "--seed", str(seed), "--mode", "full",
+         "--data", data_dir, "--cache-root", cache_root, "--results", results_dir]
+        + HF_ARGS,
+        cwd=CODE, env=env)
+    if res.returncode:
+        sys.exit(res.returncode)
