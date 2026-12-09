@@ -126,7 +126,7 @@ def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data
     cal = (ts, historical_average(X, M, ts, int(w["train_end"]))) if calendar else None
     train_ids = windows.fraction_block(w["train_t"], fraction)
     cfg = {"cache_dir": cache_dir, "variant": variant, "X": X, "M": M, "train_ids": train_ids, "nbr": nbr,
-           "device": device, "cal": cal, "layers": layers}
+           "device": device, "seed": seed, "cal": cal, "layers": layers}
     if mode == "smoke":
         cfg.update({"eval_every": 10, "max_steps": 50, "patience_evals": 3,
                     "batch_windows": min(DEFAULTS["batch_windows"], len(train_ids))})

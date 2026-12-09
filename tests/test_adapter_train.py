@@ -87,3 +87,29 @@ def test_early_stopping_and_step_cap_are_respected(tmp_path):
     assert out["best_step"] <= 40
     evals = [h for h in out["history"] if h["step"] > 0]
     assert len(evals) <= 40 // 5
+
+
+def test_train_adapter_run_respects_seed(tmp_path):
+    """Regression: scripts.train_adapter.run must forward seed into train(cfg)."""
+    import torch
+    from scripts.train_adapter import run as run_adapter
+
+    cache_root = str(tmp_path / "cache")
+    res_dir = str(tmp_path / "results")
+    r652a = run_adapter("smoke-seed", "gat", 1.0, "smoke", "metr_la", "data", cache_root, res_dir,
+                        device="cpu", seed=652)
+    r653 = run_adapter("smoke-seed", "gat", 1.0, "smoke", "metr_la", "data", cache_root, res_dir,
+                       device="cpu", seed=653)
+    r652b = run_adapter("smoke-seed", "gat", 1.0, "smoke", "metr_la", "data", cache_root, res_dir + "_b",
+                        device="cpu", seed=652)
+
+    assert r652a["run_id"].endswith("-s652")
+    assert r653["run_id"].endswith("-s653")
+    st652a = torch.load(os.path.join(res_dir, r652a["run_id"], "best.pt"), weights_only=True)
+    st653 = torch.load(os.path.join(res_dir, r653["run_id"], "best.pt"), weights_only=True)
+    st652b = torch.load(os.path.join(res_dir + "_b", r652b["run_id"], "best.pt"), weights_only=True)
+
+    # Distinct seeds must not produce identical weights
+    assert any(not torch.equal(st652a[k], st653[k]) for k in st652a), "seed=652 and seed=653 produced identical weights"
+    # Same seed must be reproducible
+    assert all(torch.equal(st652a[k], st652b[k]) for k in st652a)
