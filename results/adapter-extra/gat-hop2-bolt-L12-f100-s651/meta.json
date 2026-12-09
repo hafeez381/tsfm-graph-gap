@@ -1,0 +1,20 @@
+{
+  "git_sha": "dba0ccbf4b99422ef127c18142ae6519eba015f7",
+  "run_id": "gat-hop2-bolt-L12-f100-s651",
+  "cache": "bolt-L12",
+  "variant": "gat-hop2",
+  "fraction": 1.0,
+  "seed": 651,
+  "calendar": false,
+  "layers": 1,
+  "nbr_size_median": 39.0,
+  "nbr_size_min": 1,
+  "nbr_size_max": 53,
+  "share_road_edges": 0.372714102268219,
+  "n_sensors_not_grown": 1,
+  "best_step": 7200,
+  "best_val_mae": 3.628086745783669,
+  "trained_params": 37836,
+  "frozen_params": 0,
+  "wall_seconds": 348.99
+}
