@@ -1,4 +1,4 @@
-"""Long GPU jobs on Modal (T4, no 12-hour session limit): J10, J4, J16, J11, J5, plus a GPU smoke.
+"""Long GPU jobs on Modal (T4, no 12-hour session limit): J10, J4, J16, J11, J5, seeds_learned, plus a GPU smoke.
 
 Each job runs the same scripts and arguments as its Kaggle run.py. Outputs are written straight to the
 Volume `tgg-runs` under /runs/<job>/ (data/ and results/), so Modal's background commits keep every epoch's
@@ -208,3 +208,35 @@ def j5(mode: str = "full"):
           "--data", data, "--out", cache_root, "--results", results)
     _step(code, env, "scripts.robustness", "--mode", "full", "--data", data, "--cache-root", cache_root,
           "--results", results, "--gat-ckpt", ckpt["gat"], "--mlp-ckpt", ckpt["mlp"], "--gwn-ckpt", ckpt["gwn"])
+
+
+@app.function(**GPU, timeout=4 * HOUR)
+def seeds_learned(mode: str = "full"):
+    """Job S3 (extra seeds 652, 653): METR-LA bolt-L12 cache once, then gat-learned at 100% for seeds 652 and 653.
+
+    Runs the same scripts and arguments as kaggle/kernels/adapter-extra-p5-bolt-l12/run.py plus `--seed`, writing to
+    /runs/seeds-learned/results/seeds/<run>/; a rerun skips seeds whose meta.json already exists.
+    Pass `--mode smoke` to run both seeds in smoke mode on a T4.
+    """
+    if mode == "smoke":
+        code, env, out = _setup("smoke-seeds-learned")
+        for seed in (652, 653):
+            _step(code, env, "scripts.run_adapter_matrix", "--cache", "bolt-L12", "--variants", "gat-learned",
+                  "--fractions", "1.0", "--mode", "smoke", "--cache-root", "/tmp/smoke-seeds-learned",
+                  "--results", f"{out}/results/seeds", "--seed", str(seed))
+        return
+    if mode != "full":
+        raise SystemExit(f"unsupported mode {mode!r}; expected 'full' or 'smoke'")
+    code, env, out = _setup("seeds-learned")
+    data, results = _data(code, env, out, "metr_la")
+    cache_root = "/tmp/cache-seeds-learned"
+    _step(code, env, "scripts.build_cache", "--mode", "full", "--split", "all", "--device", "cuda",
+          "--data", data, "--out", cache_root, "--results", results)
+    seeds_out = f"{results}/seeds"
+    for seed in (652, 653):
+        if os.path.exists(f"{seeds_out}/gat-learned-bolt-L12-f100-s{seed}/meta.json"):
+            print(f"s{seed} done, skipped", flush=True)
+            continue
+        _step(code, env, "scripts.run_adapter_matrix", "--cache", "bolt-L12", "--variants", "gat-learned",
+              "--fractions", "1.0", "--mode", "full", "--data", data, "--cache-root", cache_root,
+              "--results", seeds_out, "--seed", str(seed))
