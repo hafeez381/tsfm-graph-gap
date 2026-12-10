@@ -8,15 +8,9 @@
     "mlp-bolt-L288-f100-s651",
     "full-bolt-L288-f5-s651",
     "full-bolt-L288-f25-s651",
-    "full-bolt-L288-f100-s651",
-    "patchtst-L12-f5-s651",
-    "patchtst-L12-f25-s651",
-    "patchtst-L12-f100-s651",
-    "ft-bolt-L12-f5-s651",
-    "ft-bolt-L12-f25-s651",
-    "ft-bolt-L12-f100-s651"
+    "full-bolt-L288-f100-s651"
   ],
-  "n_curve_points": 12,
+  "n_curve_points": 18,
   "flat_lines": {
     "bolt-zs-L12": {
       "label": "Zero-shot Chronos-Bolt",
