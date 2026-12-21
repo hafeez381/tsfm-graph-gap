@@ -1,0 +1,10 @@
+{
+  "git_sha": "90f1e53e4e9c1f1d393f82ae185c5b967c3e6ffe",
+  "run_id": "chronos2-cov-todha-L12",
+  "ds": "metr_la",
+  "L": 12,
+  "covariates": "todha",
+  "group": "univariate_per_sensor",
+  "ha_fit_end": 23990,
+  "wall_seconds": 3365.81
+}
