@@ -1,0 +1,15 @@
+{
+  "git_sha": "0651b28b747880bd4baabdcd3eced9fd477cb812",
+  "model": "blend-bolt-L12",
+  "dataset": "metr_la",
+  "trained_params": 12,
+  "frozen_params": 0,
+  "grid_step": 0.01,
+  "fit": "validation masked MAE on Omega (HA fitted on training steps only)",
+  "inputs": {
+    "t_sha256": "55f4c9be4a6f835824371b0b216518f9b1a592a699b5ac5fea07d4576180d23b",
+    "y0_sha256": "aa779539b29373b5d107fba2519fa56be24ff713753ee13f73a80bd82f5a84c4",
+    "test_preds_sha256": "ac4117487724d1b2907f22b92600383f17b188aea677e8758253ae18d8c5c632"
+  },
+  "created": "2026-12-21T14:24:24+0500"
+}
