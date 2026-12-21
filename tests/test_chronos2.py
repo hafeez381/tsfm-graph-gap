@@ -138,3 +138,56 @@ def test_p14_covariate_inputs_dataset_and_run_with_covariates(tmp_path):
         assert os.path.isfile(f"{res_dir}/{rid}/metrics.json")
         assert os.path.isfile(f"{res_dir}/{rid}/day_sums.npz")
         assert os.path.isfile(f"{res_dir}/{rid}/meta.json")
+
+
+class _FakeUniPipeline:
+    quantiles = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+
+    def predict(self, inputs, prediction_length=12, batch_size=256):
+        preds = []
+        for item in inputs:
+            assert item["target"].ndim == 1
+            assert "past_covariates" not in item and "future_covariates" not in item
+            p = torch.zeros(1, len(self.quantiles), prediction_length)
+            p[0, 4, :] = float(np.nan_to_num(item["target"][-1], nan=0.0))
+            preds.append(p)
+        return preds
+
+
+def test_p14_univariate_control(tmp_path):
+    import os
+    import subprocess
+    import sys
+    from scripts.run_chronos2_cov import run_cov
+    from tgg.data import windows as win_mod
+
+    # Verify Chronos2Dataset accepts univariate no-cov dict items in subprocess (no chronos in sys.modules)
+    check_code = "\n".join([
+        "import numpy as np",
+        "from chronos.chronos2.dataset import Chronos2Dataset, DatasetMode",
+        "items = [{'target': np.full(12, np.nan, np.float32)}, {'target': np.full(12, 60.0, np.float32)}]",
+        "ds = Chronos2Dataset(items, context_length=12, prediction_length=12, batch_size=64, output_patch_size=16, mode=DatasetMode.TEST)",
+        "b = next(iter(ds))",
+        "assert b['context'].shape == (2, 12) and b['target_idx_ranges'] == [(0, 1), (1, 2)]",
+    ])
+    subprocess.run([sys.executable, "-c", check_code], check=True)
+
+    T, N, L, H = 600, 4, 12, 12
+    rng = np.random.default_rng(15)
+    X = (60 + rng.normal(0, 2, (T, N))).astype(np.float32)
+    M = np.ones((T, N), dtype=np.uint8)
+    ts = (1_330_000_000 + 300 * np.arange(T)).astype(np.int64)
+    w = win_mod.make(T, L_long=288, H=H)
+    test_t = w["test_t"][:5]
+    data_dir, res_dir = str(tmp_path / "data"), str(tmp_path / "res")
+    os.makedirs(data_dir)
+    w_small = {k: (v[:5] if k == "test_t" else v) for k, v in w.items()}
+    np.savez(f"{data_dir}/metr_la.npz", X=X, M=M, X_filled=X, tod=np.zeros(T, np.float32), ts=ts)
+    np.savez(f"{data_dir}/metr_la_windows.npz", **w_small)
+
+    out = run_cov(_FakeUniPipeline(), X, M, ts, int(w["train_end"]), test_t, L, "metr_la",
+                  data_dir, res_dir, runs=("uni",), batch_size=32, chunk_windows=2)
+    assert list(out) == ["chronos2-uni-L12"]
+    assert out["chronos2-uni-L12"]["meta"]["covariates"] == "none"
+    assert out["chronos2-uni-L12"]["meta"]["group"] == "univariate_per_sensor"
+    assert os.path.isfile(f"{res_dir}/chronos2-uni-L12/metrics.json")

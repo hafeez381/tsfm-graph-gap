@@ -44,23 +44,28 @@ def run_cov(pipeline, X: np.ndarray, M: np.ndarray, ts: np.ndarray, train_end: i
 
     ha_table = historical_average(X, M, ts, int(train_end)) if "todha" in runs else None
     for name in runs:
-        if name not in ("tod", "todha"):
-            raise ValueError(f"unknown run {name!r}, expected 'tod' or 'todha'")
+        if name not in ("tod", "todha", "uni"):
+            raise ValueError(f"unknown run {name!r}, expected 'tod', 'todha', or 'uni'")
         t0 = time.time()
-        run_id = f"chronos2-cov-{name}-L{L}"
+        run_id = f"chronos2-uni-L{L}" if name == "uni" else f"chronos2-cov-{name}-L{L}"
         print(f"=== {run_id} ===", flush=True)
-        yhat = chronos2.run_with_covariates(
-            pipeline, win, ts, test_t,
-            ha_table=ha_table if name == "todha" else None,
-            batch_size=batch_size, chunk_windows=chunk_windows,
-        )
+        if name == "uni":
+            yhat = chronos2.run_univariate(pipeline, win, batch_size=batch_size, chunk_windows=chunk_windows)
+        else:
+            yhat = chronos2.run_with_covariates(
+                pipeline, win, ts, test_t,
+                ha_table=ha_table if name == "todha" else None,
+                batch_size=batch_size, chunk_windows=chunk_windows,
+            )
         run_dir = os.path.join(results, run_id)
         os.makedirs(run_dir, exist_ok=True)
         preds_path = os.path.join(run_dir, "test_preds.npz")
         np.savez(preds_path, t=test_t, yhat=yhat)
         metrics = score(preds_path, ds, "test", data_dir)
-        meta = {"git_sha": sha, "run_id": run_id, "ds": ds, "L": L, "covariates": name,
-                "group": "univariate_per_sensor", "ha_fit_end": int(train_end) if name == "todha" else None,
+        meta = {"git_sha": sha, "run_id": run_id, "ds": ds, "L": L,
+                "covariates": "none" if name == "uni" else name,
+                "group": "univariate_per_sensor",
+                "ha_fit_end": int(train_end) if name == "todha" else None,
                 "wall_seconds": round(time.time() - t0, 2)}
         with open(os.path.join(run_dir, "meta.json"), "w") as f:
             json.dump(meta, f, indent=2)

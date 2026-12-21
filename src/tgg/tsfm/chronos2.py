@@ -101,3 +101,27 @@ def run_with_covariates(pipeline, windows: np.ndarray, ts: np.ndarray, t: np.nda
             rate = end / max(elapsed, 1e-6)
             print(f"  chronos2-cov progress: {end}/{n} windows ({elapsed:.1f}s, {rate:.1f} win/s)", flush=True)
     return out
+
+
+def run_univariate(pipeline, windows: np.ndarray, batch_size: int = 2048,
+                   chunk_windows: int = 128) -> np.ndarray:
+    """Univariate-target Chronos-2 zero-shot with no covariates (P14 control): each (window, sensor)
+    is its own group (1-D target dict), using the same chunked predict() path as run_with_covariates."""
+    median_idx = list(pipeline.quantiles).index(0.5)
+    n, N = windows.shape[0], windows.shape[1]
+    out = np.empty((n, N, H), dtype=np.float32)
+    t0 = time.time()
+    for start in range(0, n, chunk_windows):
+        end = min(start + chunk_windows, n)
+        items = [{"target": np.asarray(windows[k, i], dtype=np.float32)}
+                 for k in range(start, end) for i in range(N)]
+        preds = pipeline.predict(items, prediction_length=H, batch_size=batch_size)
+        for idx, p in enumerate(preds):
+            wk = start + idx // N
+            si = idx % N
+            out[wk, si] = p[0, median_idx, :].to(torch.float32).cpu().numpy()
+        if end == n or ((start // chunk_windows) % 10 == 0):
+            elapsed = time.time() - t0
+            rate = end / max(elapsed, 1e-6)
+            print(f"  chronos2-uni progress: {end}/{n} windows ({elapsed:.1f}s, {rate:.1f} win/s)", flush=True)
+    return out
