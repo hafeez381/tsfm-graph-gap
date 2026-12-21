@@ -1,0 +1,20 @@
+{
+  "git_sha": "150e6995ae599ed275194e666ab5d8d0ff816f9b",
+  "run_id": "mlp-caltod-bolt-L12-f100-s651",
+  "cache": "bolt-L12",
+  "variant": "mlp",
+  "fraction": 1.0,
+  "seed": 651,
+  "calendar": true,
+  "layers": 1,
+  "nbr_size_median": 1.0,
+  "nbr_size_min": 1,
+  "nbr_size_max": 1,
+  "share_road_edges": 1.0,
+  "cal_parts": "tod",
+  "best_step": 15800,
+  "best_val_mae": 3.602905194927527,
+  "trained_params": 39372,
+  "frozen_params": 0,
+  "wall_seconds": 672.29
+}

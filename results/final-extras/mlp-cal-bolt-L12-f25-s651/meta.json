@@ -1,0 +1,22 @@
+{
+  "git_sha": "150e6995ae599ed275194e666ab5d8d0ff816f9b",
+  "run_id": "mlp-cal-bolt-L12-f25-s651",
+  "cache": "bolt-L12",
+  "variant": "mlp",
+  "fraction": 0.25,
+  "seed": 651,
+  "calendar": true,
+  "layers": 1,
+  "nbr_size_median": 1.0,
+  "nbr_size_min": 1,
+  "nbr_size_max": 1,
+  "share_road_edges": 1.0,
+  "cal_parts": "all",
+  "ha_fit_start": 18045,
+  "ha_fit_end": 23990,
+  "best_step": 200,
+  "best_val_mae": 3.6513560779809207,
+  "trained_params": 40140,
+  "frozen_params": 0,
+  "wall_seconds": 123.54
+}

@@ -1,0 +1,22 @@
+{
+  "git_sha": "150e6995ae599ed275194e666ab5d8d0ff816f9b",
+  "run_id": "mlp-cal-bolt-L12-pems-f100-s651",
+  "cache": "bolt-L12-pems",
+  "variant": "mlp",
+  "fraction": 1.0,
+  "seed": 651,
+  "calendar": true,
+  "layers": 1,
+  "nbr_size_median": 1.0,
+  "nbr_size_min": 1,
+  "nbr_size_max": 1,
+  "share_road_edges": 1.0,
+  "cal_parts": "all",
+  "ha_fit_start": 0,
+  "ha_fit_end": 36490,
+  "best_step": 13400,
+  "best_val_mae": 1.7457807148355247,
+  "trained_params": 40140,
+  "frozen_params": 0,
+  "wall_seconds": 1081.62
+}

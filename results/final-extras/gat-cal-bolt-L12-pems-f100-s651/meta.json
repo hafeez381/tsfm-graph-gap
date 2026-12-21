@@ -1,0 +1,22 @@
+{
+  "git_sha": "150e6995ae599ed275194e666ab5d8d0ff816f9b",
+  "run_id": "gat-cal-bolt-L12-pems-f100-s651",
+  "cache": "bolt-L12-pems",
+  "variant": "gat",
+  "fraction": 1.0,
+  "seed": 651,
+  "calendar": true,
+  "layers": 1,
+  "nbr_size_median": 13.0,
+  "nbr_size_min": 1,
+  "nbr_size_max": 31,
+  "share_road_edges": 1.0,
+  "cal_parts": "all",
+  "ha_fit_start": 0,
+  "ha_fit_end": 36490,
+  "best_step": 8400,
+  "best_val_mae": 1.9442190020052443,
+  "trained_params": 40140,
+  "frozen_params": 0,
+  "wall_seconds": 768.37
+}
