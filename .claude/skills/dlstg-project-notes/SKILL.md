@@ -62,7 +62,7 @@ Ideas and decisions go into the notes or the guide, never only into the chat rep
 ## Images and links that only resolve in Abdul's vault
 
 - To add a figure, save it in `attachments/` of `dlstg-course` and embed it by bare file name, `![[DLSTG_<topic>_<name>.png]]`.
-- Existing embeds of the form `![[03 - Attachments/<name>]]` and links into `Assignments/…` or `CS6304 ATML/…` point at Abdul's private vault. They do not open in a clone; leave them unchanged and never create the missing files.
+- Existing embeds of the form `![[02 - Attachments/<name>]]` and links into `Assignments/…` or `CS6304 ATML/…` point at Abdul's private vault. They do not open in a clone; leave them unchanged and never create the missing files.
 
 ## Rendering checklist (Obsidian)
 
