@@ -1,0 +1,22 @@
+{
+  "git_sha": "150e6995ae599ed275194e666ab5d8d0ff816f9b",
+  "run_id": "gat-learned-cal-bolt-L12-f100-s651",
+  "cache": "bolt-L12",
+  "variant": "gat-learned",
+  "fraction": 1.0,
+  "seed": 651,
+  "calendar": true,
+  "layers": 1,
+  "nbr_size_median": 11.0,
+  "nbr_size_min": 11,
+  "nbr_size_max": 11,
+  "share_road_edges": 0.16117699444293976,
+  "cal_parts": "all",
+  "ha_fit_start": 0,
+  "ha_fit_end": 23990,
+  "best_step": 16600,
+  "best_val_mae": 3.247322690542011,
+  "trained_params": 44280,
+  "frozen_params": 0,
+  "wall_seconds": 764.06
+}
