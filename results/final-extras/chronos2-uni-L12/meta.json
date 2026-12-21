@@ -1,0 +1,10 @@
+{
+  "git_sha": "afb3771c3890eeefbaf1096adcd540f8dde7147e",
+  "run_id": "chronos2-uni-L12",
+  "ds": "metr_la",
+  "L": 12,
+  "covariates": "none",
+  "group": "univariate_per_sensor",
+  "ha_fit_end": null,
+  "wall_seconds": 783.23
+}
