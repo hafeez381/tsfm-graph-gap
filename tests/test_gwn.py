@@ -78,3 +78,70 @@ def test_time_budget_stops_and_resume_continues(tmp_path):
     assert a["meta"]["stopped_by_time"] and a["meta"]["epochs_run"] == 1
     b = run(1.0, "smoke", "metr_la", "data", str(tmp_path), device="cpu", resume=True)
     assert not b["meta"]["stopped_by_time"] and b["meta"]["epochs_run"] == 3
+
+
+def test_make_input_no_tod_and_default_pinned():
+    rng = np.random.default_rng(7)
+    X_filled = rng.normal(60, 5, (T, N)).astype(np.float32)
+    tod = (np.arange(T) % 288 / 288.0).astype(np.float32)
+    scaler = gwn.Scaler.fit(X_filled, 200)
+    t = np.array([250, 300, 350])
+
+    x_def = gwn.make_input(X_filled, tod, t, scaler)
+    x_false = gwn.make_input(X_filled, tod, t, scaler, no_tod=False)
+    assert x_def.shape == (3, L, N, 2)
+    assert np.array_equal(x_def, x_false)
+
+    x_notod = gwn.make_input(X_filled, tod, t, scaler, no_tod=True)
+    x_notod_none = gwn.make_input(X_filled, None, t, scaler, no_tod=True)
+    assert x_notod.shape == (3, L, N, 1)
+    assert np.array_equal(x_notod[..., 0], x_def[..., 0])
+    assert np.array_equal(x_notod, x_notod_none)
+
+
+def test_build_and_predict_no_tod_and_default_bit_identical():
+    from tgg.seed import seed_everything
+    A = _graph()
+    scaler = gwn.Scaler(mean=60.0, std=5.0)
+    x2 = torch.randn(3, L, N, 2)
+
+    seed_everything(651)
+    m_def, ei_def, ew_def = gwn.build(N, A)
+    seed_everything(651)
+    m_false, ei_false, ew_false = gwn.build(N, A, {"no_tod": False})
+    for (k1, v1), (k2, v2) in zip(m_def.state_dict().items(), m_false.state_dict().items()):
+        assert k1 == k2 and torch.equal(v1, v2)
+    m_def.eval()
+    m_false.eval()
+    with torch.no_grad():
+        assert torch.equal(gwn.predict(m_def, ei_def, ew_def, x2, scaler),
+                           gwn.predict(m_false, ei_false, ew_false, x2, scaler))
+
+    m_notod, ei_nt, ew_nt = gwn.build(N, A, {"no_tod": True})
+    n_def = sum(p.numel() for p in m_def.parameters())
+    n_notod = sum(p.numel() for p in m_notod.parameters())
+    assert n_def - n_notod == gwn.DEFAULTS["hidden_size"]
+    x1 = torch.randn(3, L, N, 1)
+    yhat = gwn.predict(m_notod, ei_nt, ew_nt, x1, scaler)
+    assert yhat.shape == (3, N, H)
+
+
+def test_train_gwn_no_tod_smoke_and_default_bit_identical(tmp_path):
+    from scripts.train_gwn import run
+    d1, d2, d3 = tmp_path / "def", tmp_path / "explicit_false", tmp_path / "notod"
+    r_def = run(1.0, "smoke", "metr_la", "data", str(d1), device="cpu")
+    r_false = run(1.0, "smoke", "metr_la", "data", str(d2), device="cpu", no_tod=False)
+    assert r_def["run_id"] == "gwn-L12-f100-s651"
+    assert r_def["meta"]["no_tod"] is False
+    assert r_def["test_metrics"] == r_false["test_metrics"]
+    assert np.array_equal(
+        np.load(d1 / "gwn-L12-f100-s651" / "test_preds.npz")["yhat"],
+        np.load(d2 / "gwn-L12-f100-s651" / "test_preds.npz")["yhat"],
+    )
+
+    r_nt = run(1.0, "smoke", "metr_la", "data", str(d3), device="cpu", no_tod=True)
+    assert r_nt["run_id"] == "gwn-notod-L12-f100-s651"
+    assert r_nt["meta"]["no_tod"] is True
+    assert r_nt["meta"]["trained_params"] == r_def["meta"]["trained_params"] - gwn.DEFAULTS["hidden_size"]
+    assert (d3 / "gwn-notod-L12-f100-s651" / "best.pt").is_file()
+    assert (d3 / "gwn-notod-L12-f100-s651" / "day_sums.npz").is_file()
