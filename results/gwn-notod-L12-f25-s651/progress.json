@@ -1,0 +1,7 @@
+{
+  "epoch": 76,
+  "best_epoch": 56,
+  "best_val_mae": 2.974757412612717,
+  "since_best": 20,
+  "done": true
+}

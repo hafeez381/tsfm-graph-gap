@@ -1,0 +1,18 @@
+{
+  "git_sha": "150e6995ae599ed275194e666ab5d8d0ff816f9b",
+  "run_id": "gwn-notod-L12-f25-s651",
+  "fraction": 0.25,
+  "seed": 651,
+  "no_tod": true,
+  "best_epoch": 56,
+  "best_val_mae": 2.974757412612717,
+  "stopped_by_time": false,
+  "epochs_run": 77,
+  "trained_params": 301176,
+  "frozen_params": 0,
+  "scaler": {
+    "mean": 58.434288024902344,
+    "std": 13.09979248046875
+  },
+  "wall_seconds": 2548.48
+}
