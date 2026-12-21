@@ -1,0 +1,19 @@
+{
+  "git_sha": "96f75c378dac02ff2ac83f6d30bbf1d4ecc75ce0",
+  "run_id": "full-bolt-L288-f100-s651",
+  "cache": "bolt-L288",
+  "variant": "full",
+  "fraction": 1.0,
+  "seed": 651,
+  "calendar": false,
+  "layers": 1,
+  "nbr_size_median": 207.0,
+  "nbr_size_min": 207,
+  "nbr_size_max": 207,
+  "share_road_edges": 0.06611589342355728,
+  "best_step": 8600,
+  "best_val_mae": 3.270666295315196,
+  "trained_params": 37836,
+  "frozen_params": 0,
+  "wall_seconds": 348.99
+}
