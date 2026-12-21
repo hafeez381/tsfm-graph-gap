@@ -58,10 +58,11 @@ class WindowIds(Dataset):
         return self.t[i]
 
 
-def _make_collate(X_filled: np.ndarray, tod: np.ndarray, X: np.ndarray, M: np.ndarray, scaler: gwn.Scaler):
+def _make_collate(X_filled: np.ndarray, tod: np.ndarray, X: np.ndarray, M: np.ndarray, scaler: gwn.Scaler,
+                  no_tod: bool = False):
     def collate(batch: list[int]):
         t = np.array(batch, dtype=np.int64)
-        x = gwn.make_input(X_filled, tod, t, scaler)
+        x = gwn.make_input(X_filled, tod, t, scaler, no_tod=no_tod)
         y, m = targets(X, M, t)
         return (torch.from_numpy(x), torch.from_numpy(y.astype(np.float32)),
                 torch.from_numpy(m), torch.from_numpy(t))
@@ -107,13 +108,15 @@ def _predict_split(model, edge_index, edge_weight, scaler, loader) -> tuple[np.n
 
 def run(fraction: float, mode: str, ds: str, data: str, results: str, device: str | None = None,
         seed: int = GLOBAL_SEED, cfg: dict | None = None, max_hours: float | None = None,
-        resume: bool = False) -> dict:
+        resume: bool = False, no_tod: bool = False) -> dict:
     """max_hours stops training after the epoch that crosses the budget (Kaggle's 12-hour limit, C17) and
-    scores the best checkpoint so far; resume continues from <run_dir>/last.pt, written every epoch."""
+    scores the best checkpoint so far; resume continues from <run_dir>/last.pt, written every epoch.
+    no_tod=True drops the time-of-day input channel (guide §0.9 P13)."""
     t0 = time.time()
     seed_everything(seed)
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     c = {**gwn.DEFAULTS, **(cfg or {})}
+    c["no_tod"] = bool(no_tod or c["no_tod"])
     if mode == "smoke":
         X, M, X_filled, tod, A = _synthetic_data_and_graph()
         w = windows.make(SMOKE_T, L_long=288, H=12)
@@ -136,13 +139,14 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, device: st
     opt = torch.optim.Adam(model.parameters(), lr=c["lr"], weight_decay=c["weight_decay"])
 
     train_ids = windows.fraction_block(w["train_t"], fraction)
-    collate = _make_collate(X_filled, tod, X, M, scaler)
+    collate = _make_collate(X_filled, tod, X, M, scaler, no_tod=c["no_tod"])
     train_loader = DataLoader(WindowIds(train_ids), batch_size=c["batch_windows"], shuffle=True,
                                collate_fn=collate, drop_last=True)
     val_loader = DataLoader(WindowIds(w["val_t"]), batch_size=c["batch_windows"], shuffle=False,
                              collate_fn=collate)
 
-    run_id = f"gwn-L12-f{int(round(fraction * 100))}-s{seed}" + ("" if ds == "metr_la" else "-pems" if ds == "pems_bay" else f"-{ds}")
+    tag = "-notod" if c["no_tod"] else ""
+    run_id = f"gwn{tag}-L12-f{int(round(fraction * 100))}-s{seed}" + ("" if ds == "metr_la" else "-pems" if ds == "pems_bay" else f"-{ds}")
     run_dir = os.path.join(results, run_id)
     os.makedirs(run_dir, exist_ok=True)
 
@@ -207,9 +211,9 @@ def run(fraction: float, mode: str, ds: str, data: str, results: str, device: st
                    "since_best": since_best, "done": not stopped_by_time}, f, indent=2)
 
     sha = git_sha()
-    meta = {"git_sha": sha, "run_id": run_id, "fraction": fraction, "seed": seed, "best_epoch": best_epoch,
-            "best_val_mae": best_val, "stopped_by_time": stopped_by_time, "epochs_run": len(history),
-            "trained_params": sum(p.numel() for p in model.parameters()),
+    meta = {"git_sha": sha, "run_id": run_id, "fraction": fraction, "seed": seed, "no_tod": c["no_tod"],
+            "best_epoch": best_epoch, "best_val_mae": best_val, "stopped_by_time": stopped_by_time,
+            "epochs_run": len(history), "trained_params": sum(p.numel() for p in model.parameters()),
             "frozen_params": 0, "scaler": scaler.state_dict(), "wall_seconds": round(time.time() - t0, 2)}
     with open(os.path.join(run_dir, "meta.json"), "w") as f:
         json.dump(meta, f, indent=2)
@@ -227,4 +231,6 @@ if __name__ == "__main__":
     ap.add_argument("--seed", type=int, default=GLOBAL_SEED)
     ap.add_argument("--max-hours", type=float, default=None, dest="max_hours")
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--no-tod", action="store_true", dest="no_tod",
+                    help="guide §0.9 P13: drop the time-of-day input channel")
     print(json.dumps(run(**vars(ap.parse_args())), indent=2, default=str))

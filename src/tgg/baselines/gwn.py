@@ -1,7 +1,8 @@
 """Graph WaveNet reproduction: the STGNN reference (Decision 12, Decision 1, Decision 4).
 
-Input (B, L, N, 2) holds the z-scored lookback and the time of day; output (B, N, H) is the
-de-normalised forecast in mph. The scaler is fit on the full training split, never the fraction block.
+Input (B, L, N, 2) holds the z-scored lookback and the time of day, or (B, L, N, 1) with no_tod=True
+(guide §0.9 P13); output (B, N, H) is the de-normalised forecast in mph. The scaler is fit on the full
+training split, never the fraction block.
 """
 import numpy as np
 import torch
@@ -11,7 +12,7 @@ H, L = 12, 12
 DEFAULTS = {"hidden_size": 32, "ff_size": 256, "n_layers": 8, "temporal_kernel_size": 2,
             "spatial_kernel_size": 2, "emb_size": 10, "dilation": 2, "dilation_mod": 2,
             "norm": "batch", "dropout": 0.3, "lr": 1e-3, "weight_decay": 1e-4, "batch_windows": 64,
-            "max_epochs": 100, "patience_epochs": 20}
+            "max_epochs": 100, "patience_epochs": 20, "no_tod": False}
 
 
 class Scaler:
@@ -48,8 +49,9 @@ def build(N: int, A: np.ndarray, cfg: dict | None = None, device: str = "cpu"):
     from tsl.ops.connectivity import adj_to_edge_index
 
     c = {**DEFAULTS, **(cfg or {})}
+    input_size = 1 if c["no_tod"] else 2
     model = GraphWaveNetModel(
-        input_size=2, output_size=1, horizon=H, hidden_size=c["hidden_size"], ff_size=c["ff_size"],
+        input_size=input_size, output_size=1, horizon=H, hidden_size=c["hidden_size"], ff_size=c["ff_size"],
         n_layers=c["n_layers"], temporal_kernel_size=c["temporal_kernel_size"],
         spatial_kernel_size=c["spatial_kernel_size"], learned_adjacency=True, n_nodes=N,
         emb_size=c["emb_size"], dilation=c["dilation"], dilation_mod=c["dilation_mod"],
@@ -65,10 +67,13 @@ def lookback_ids(t: np.ndarray, Lw: int = L) -> np.ndarray:
     return t[:, None] - np.arange(Lw - 1, -1, -1)[None, :]
 
 
-def make_input(X_filled: np.ndarray, tod: np.ndarray, t: np.ndarray, scaler: Scaler) -> np.ndarray:
-    """(n, L, N, 2) float32: z-scored speed and time of day, oldest step first."""
+def make_input(X_filled: np.ndarray, tod: np.ndarray | None, t: np.ndarray, scaler: Scaler,
+               no_tod: bool = False) -> np.ndarray:
+    """(n, L, N, 2) float32: z-scored speed and time of day, oldest step first; (n, L, N, 1) if no_tod."""
     lb = lookback_ids(t)
     x = scaler.transform(X_filled[lb]).astype(np.float32)              # (n, L, N)
+    if no_tod:
+        return x[..., None]
     tod_b = np.broadcast_to(tod[lb][:, :, None], x.shape).astype(np.float32)
     return np.stack([x, tod_b], axis=-1)
 

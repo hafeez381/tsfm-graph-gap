@@ -1,4 +1,4 @@
-"""Long GPU jobs on Modal (T4, no 12-hour session limit): J10, J4, J16, J11, J5, seeds_learned, plus a GPU smoke.
+"""Long GPU jobs on Modal (T4, no 12-hour session limit): J10, J4, J16, J11, J5, seeds_learned, p13, plus a GPU smoke.
 
 Each job runs the same scripts and arguments as its Kaggle run.py. Outputs are written straight to the
 Volume `tgg-runs` under /runs/<job>/ (data/ and results/), so Modal's background commits keep every epoch's
@@ -240,3 +240,49 @@ def seeds_learned(mode: str = "full"):
         _step(code, env, "scripts.run_adapter_matrix", "--cache", "bolt-L12", "--variants", "gat-learned",
               "--fractions", "1.0", "--mode", "full", "--data", data, "--cache-root", cache_root,
               "--results", seeds_out, "--seed", str(seed))
+
+
+def _write_sha256sums(run_dir: str, names: tuple[str, ...]) -> None:
+    """Write SHA256SUMS for checkpoints/logs/preds in run_dir and commit to the Modal Volume."""
+    import hashlib
+
+    lines = []
+    for name in names:
+        path = os.path.join(run_dir, name)
+        if not os.path.isfile(path):
+            raise SystemExit(f"expected output missing for SHA256SUMS: {path}")
+        digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
+        lines.append(f"{digest}  {name}\n")
+        print("sha256", name, digest[:16], flush=True)
+    with open(os.path.join(run_dir, "SHA256SUMS"), "w") as f:
+        f.writelines(lines)
+    vol.commit()
+
+
+@app.function(**GPU, timeout=12 * HOUR)
+def p13(fraction: float = 1.0, mode: str = "full"):
+    """Job P13 (guide §0.9 P13): Graph WaveNet on METR-LA without the time-of-day input (`--no-tod`).
+
+    Modelled on kaggle/kernels/train-gwn-l12-f100/run.py plus J4's `--resume` from last.pt on Volume tgg-runs and
+    sha256-verified checkpoints (writes SHA256SUMS next to best.pt for verifying the local off-VM copy).
+    Uses separate Volume directories `/runs/p13-f<pct>` so f100 and f25 can run in parallel without contention.
+    Pass `--mode smoke` to run on a T4 in smoke mode.
+    """
+    pct = int(round(fraction * 100))
+    run_id = f"gwn-notod-L12-f{pct}-s651"
+    names = ("best.pt", "last.pt", "log.jsonl", "meta.json", "metrics.json", "day_sums.npz",
+             "val_metrics.json", "val_day_sums.npz", "val_preds.npz", "test_preds.npz")
+    if mode == "smoke":
+        code, env, out = _setup(f"smoke-p13-f{pct}")
+        results = f"{out}/results"
+        _step(code, env, "scripts.train_gwn", "--fraction", str(fraction), "--mode", "smoke", "--ds", "metr_la",
+              "--no-tod", "--device", "cuda", "--results", results)
+        _write_sha256sums(f"{results}/{run_id}", names)
+        return
+    if mode != "full":
+        raise SystemExit(f"unsupported mode {mode!r}; expected 'full' or 'smoke'")
+    code, env, out = _setup(f"p13-f{pct}")
+    data, results = _data(code, env, out, "metr_la")
+    _step(code, env, "scripts.train_gwn", "--fraction", str(fraction), "--mode", "full", "--ds", "metr_la",
+          "--no-tod", "--device", "cuda", "--data", data, "--results", results, "--resume")
+    _write_sha256sums(f"{results}/{run_id}", names)
