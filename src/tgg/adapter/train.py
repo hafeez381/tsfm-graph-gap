@@ -5,7 +5,7 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from tgg.adapter.data import N_CAL, CacheDataset
+from tgg.adapter.data import CacheDataset, cal_dim
 from tgg.adapter.model import Adapter, combine_mask, masks
 from tgg.seed import seed_everything
 
@@ -85,8 +85,9 @@ def train(cfg: dict) -> dict:
     val_loader = DataLoader(val_ds, batch_size=c["batch_windows"], shuffle=False, collate_fn=_collate)
 
     variant_mask = masks(c["nbr"].to(c["device"]))[c["variant"]]
+    cal_parts = (c["cal"][2] if len(c["cal"]) == 3 else "all") if c["cal"] is not None else None
     model = Adapter(d=c["d"], m=c["m"], heads=c["heads"], H=c["H"], layers=c["layers"],
-                    n_extra=N_CAL if c["cal"] is not None else 0,
+                    n_extra=cal_dim(cal_parts) if cal_parts is not None else 0,
                     n_nodes=c["nbr"].shape[0] if c["variant"] == "gat-learned" else 0,
                     gatv2=c["variant"] == "gatv2").to(c["device"])
     opt = torch.optim.Adam(model.parameters(), lr=c["lr"], weight_decay=c["wd"])

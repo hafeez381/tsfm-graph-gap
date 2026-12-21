@@ -9,19 +9,36 @@ from tgg.tsfm import cache
 
 H = 12
 N_CAL = 3 * H                       # P1: sin and cos of the time of day of the H target slots, and the HA forecast
+CAL_PARTS = {"all": 3 * H, "tod": 2 * H, "ha": H}
 
 
-def calendar_features(ts: np.ndarray, t: int, ha_table: np.ndarray, y0: np.ndarray, s: np.ndarray) -> np.ndarray:
-    """(N, 3H) extra input of guide C24 P1 for window t: sin and cos of the time of day of the target slots
-    t+1 .. t+H (the same for every sensor), then the historical-average forecast for those slots written as a
-    correction in the head's units, (ha - y0) / s, so it is O(1) like the other inputs. Reads only the
-    timestamps of the target slots and ha_table (fitted on training steps only, naive.historical_average),
+def cal_dim(parts: str = "all") -> int:
+    """Feature dimension of the calendar input for P15 (--cal-parts {all,tod,ha})."""
+    if parts not in CAL_PARTS:
+        raise ValueError(f"unknown cal_parts {parts!r}, expected one of {tuple(CAL_PARTS)}")
+    return CAL_PARTS[parts]
+
+
+def calendar_features(ts: np.ndarray, t: int, ha_table: np.ndarray | None, y0: np.ndarray,
+                      s: np.ndarray, parts: str = "all") -> np.ndarray:
+    """Extra input of guide C24 P1 / P15 for window t:
+    - parts='tod' (N, 2H): sin and cos of the time of day of target slots t+1 .. t+H (same for every sensor)
+    - parts='ha'  (N, H): historical-average correction in the head's units, (ha - y0) / s
+    - parts='all' (N, 3H): [tod, (ha - y0) / s], bit-identical to the original P1 input.
+    Reads only the timestamps of the target slots and ha_table (fitted on training steps only),
     never a target value."""
+    cal_dim(parts)
     future = t + np.arange(1, H + 1)
-    phase = 2 * np.pi * (ts[future] % 86400) / 86400
-    tod = np.broadcast_to(np.concatenate([np.sin(phase), np.cos(phase)])[None, :], (len(s), 2 * H))
+    if parts in ("all", "tod"):
+        phase = 2 * np.pi * (ts[future] % 86400) / 86400
+        tod = np.broadcast_to(np.concatenate([np.sin(phase), np.cos(phase)])[None, :], (len(s), 2 * H))
+        if parts == "tod":
+            return tod.astype(np.float32)
     ha = ha_table[week_slot(ts[future])].T                          # (N, H)
-    return np.concatenate([tod, (ha - y0) / s[:, None]], axis=1).astype(np.float32)
+    ha_corr = (ha - y0) / s[:, None]
+    if parts == "ha":
+        return ha_corr.astype(np.float32)
+    return np.concatenate([tod, ha_corr], axis=1).astype(np.float32)
 
 
 def assert_ids_in_split(t_all: np.ndarray, ids: np.ndarray, pos: np.ndarray) -> None:
@@ -69,5 +86,6 @@ class CacheDataset(Dataset):
             "t": t,
         }
         if self.cal is not None:
-            item["c"] = calendar_features(self.cal[0], t, self.cal[1], item["y0"], item["s"])
+            parts = self.cal[2] if len(self.cal) == 3 else "all"
+            item["c"] = calendar_features(self.cal[0], t, self.cal[1], item["y0"], item["s"], parts=parts)
         return item
