@@ -46,7 +46,7 @@ lecture's own sentence or formula. Then the Background Primer and Research Direc
 
 **Links that will not open in your clone.** Some notes link to the user's private notes outside this
 repository (`Assignments/…`, `CS6304 ATML/…`) and embed images by the user's vault path
-(`![[03 - Attachments/<name>]]`; copies of those images are in `attachments/`). Leave those links as they
+(`![[02 - Attachments/<name>]]`; copies of those images are in `attachments/`). Leave those links as they
 are: they resolve in the user's vault. Never create the missing files or rewrite those links.
 
 **Images.** To add a figure to a note, save it in `attachments/` and embed it by bare file name,
