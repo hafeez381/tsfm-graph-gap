@@ -16,10 +16,14 @@ def assert_train_only_fit(fit_steps: np.ndarray, train_end: int) -> None:
         raise AssertionError("historical average fitted on steps at or after train_end")
 
 
-def historical_average(X: np.ndarray, M: np.ndarray, ts: np.ndarray, train_end: int) -> np.ndarray:
-    """(2016, N) mean observed speed per slot of the week and sensor, from training steps only.
-    A slot with no observed training reading falls back to the sensor's mean observed training speed."""
-    steps = np.arange(train_end)
+def historical_average(X: np.ndarray, M: np.ndarray, ts: np.ndarray, train_end: int,
+                       train_start: int = 0) -> np.ndarray:
+    """(2016, N) mean observed speed per slot of the week and sensor, from training steps
+    [train_start, train_end) only. A slot with no observed training reading falls back to
+    the sensor's mean observed training speed over those steps."""
+    if train_start < 0 or train_start >= train_end:
+        raise ValueError(f"need 0 <= train_start < train_end, got {train_start}, {train_end}")
+    steps = np.arange(train_start, train_end)
     assert_train_only_fit(steps, train_end)
     slot, x, m = week_slot(ts[steps]), X[steps].astype(np.float64), M[steps].astype(np.float64)
     N = X.shape[1]

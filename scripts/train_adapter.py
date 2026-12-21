@@ -6,13 +6,14 @@ Usage: python -m scripts.train_adapter --cache bolt-L12 --variant gat --fraction
 import argparse
 import json
 import os
+import re
 import time
 
 import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from tgg.adapter.data import N_CAL, CacheDataset
+from tgg.adapter.data import CacheDataset, cal_dim
 from tgg.adapter.model import Adapter, combine_mask, masks
 from tgg.adapter.train import DEFAULTS, _collate, train
 from tgg.baselines.naive import historical_average
@@ -93,10 +94,34 @@ def _attention_on_fixed_windows(model: Adapter, variant_mask: torch.Tensor, cach
     return {"t": batch["t"].numpy(), "alpha": alpha.numpy().astype(np.float16)}
 
 
+def _cache_lookback(cache_name: str) -> int:
+    m = re.search(r"-L(\d+)", cache_name)
+    return int(m.group(1)) if m else 12
+
+
+def ha_fit_bounds(train_ids: np.ndarray, train_end: int, fraction: float,
+                  lookback: int = 12, H: int = H) -> tuple[int, int]:
+    """Training-step interval [start, end) for fitting the historical-average table (guide §0.9 P11).
+    At fraction == 1.0 this is [0, train_end) (identical to P1); for fraction < 1.0 it is restricted
+    to the steps read by that fraction block's windows (lookback and targets)."""
+    if fraction == 1.0:
+        return 0, int(train_end)
+    start = max(0, int(train_ids[0]) - (lookback - 1))
+    end = int(train_ids[-1]) + H + 1
+    if end > int(train_end):
+        raise AssertionError(f"block targets reach {end}, past train_end={train_end}")
+    return start, end
+
+
 def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data: str, cache_root: str,
         results: str, device: str | None = None, seed: int = GLOBAL_SEED, calendar: bool = False,
-        layers: int = 1) -> dict:
-    """calendar: add the time-of-day and historical-average input of guide C24 P1 (run id gets "-cal")."""
+        cal_parts: str = "all", layers: int = 1) -> dict:
+    """calendar: add the time-of-day and historical-average input of guide C24 P1 / P15.
+    cal_parts: 'all' (run id '-cal'), 'tod' ('-caltod'), or 'ha' ('-calha')."""
+    if not calendar and cal_parts != "all":
+        raise ValueError("--cal-parts requires --calendar")
+    if calendar:
+        cal_dim(cal_parts)
     t0 = time.time()
     seed_everything(seed)
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
@@ -122,9 +147,16 @@ def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data
     if mode == "smoke" and not os.path.exists(cache_dir):
         make_fake_cache(cache_dir, X, M, w)
 
-    # P1: the historical-average table is fitted on training steps only (assert_train_only_fit inside).
-    cal = (ts, historical_average(X, M, ts, int(w["train_end"]))) if calendar else None
     train_ids = windows.fraction_block(w["train_t"], fraction)
+    # P1 / P11 / P15: fit HA only on training steps of this fraction's block (full train_end at f=1.0).
+    ha_start = ha_end = None
+    if calendar:
+        ha_start, ha_end = ha_fit_bounds(train_ids, int(w["train_end"]), fraction,
+                                         lookback=_cache_lookback(cache_name), H=H)
+        ha_table = None if cal_parts == "tod" else historical_average(X, M, ts, ha_end, train_start=ha_start)
+        cal = (ts, ha_table, cal_parts)
+    else:
+        cal = None
     cfg = {"cache_dir": cache_dir, "variant": variant, "X": X, "M": M, "train_ids": train_ids, "nbr": nbr,
            "device": device, "seed": seed, "cal": cal, "layers": layers}
     if mode == "smoke":
@@ -133,12 +165,14 @@ def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data
     out = train(cfg)
 
     model = Adapter(d=DEFAULTS["d"], m=DEFAULTS["m"], heads=DEFAULTS["heads"], H=DEFAULTS["H"], layers=layers,
-                    n_extra=N_CAL if calendar else 0, n_nodes=len(nbr_np) if variant == "gat-learned" else 0,
+                    n_extra=cal_dim(cal_parts) if calendar else 0,
+                    n_nodes=len(nbr_np) if variant == "gat-learned" else 0,
                     gatv2=variant == "gatv2")
     model.load_state_dict(out["best_state"])
     variant_mask = masks(nbr)[variant]
 
-    run_id = f"{variant}{'-cal' if calendar else ''}{'-2l' if layers == 2 else ''}-{cache_name}-f{int(round(fraction * 100))}-s{seed}"
+    cal_tag = "" if not calendar else ("-cal" if cal_parts == "all" else f"-cal{cal_parts}")
+    run_id = f"{variant}{cal_tag}{'-2l' if layers == 2 else ''}-{cache_name}-f{int(round(fraction * 100))}-s{seed}"
     run_dir = os.path.join(results, run_id)
     os.makedirs(run_dir, exist_ok=True)
 
@@ -156,6 +190,11 @@ def run(cache_name: str, variant: str, fraction: float, mode: str, ds: str, data
         field = model.learned_mask() if model.E1 is not None else masks(nbr)[variant] | torch.eye(len(nbr_np), dtype=torch.bool)
     sizes = field.sum(1).numpy()
     extra = {}
+    if calendar:
+        extra["cal_parts"] = cal_parts
+        if cal_parts != "tod":
+            extra["ha_fit_start"] = ha_start
+            extra["ha_fit_end"] = ha_end
     if variant.startswith("gat-hop"):                     # C24 check: k hops strictly contain 1 hop for every sensor
         extra["n_sensors_not_grown"] = int((sizes == (nbr | torch.eye(len(nbr_np), dtype=torch.bool)).sum(1).numpy()).sum())
     if model.E1 is not None:
@@ -190,5 +229,7 @@ if __name__ == "__main__":
     ap.add_argument("--device", default=None)
     ap.add_argument("--seed", type=int, default=GLOBAL_SEED)
     ap.add_argument("--calendar", action="store_true", help="guide C24 P1: time-of-day + historical-average input")
+    ap.add_argument("--cal-parts", default="all", choices=["all", "tod", "ha"], dest="cal_parts",
+                    help="guide §0.9 P15: which calendar features to include when --calendar is set")
     ap.add_argument("--layers", type=int, default=1, choices=[1, 2], help="2 = guide Ablation 1")
     print(json.dumps(run(**vars(ap.parse_args())), indent=2, default=str))

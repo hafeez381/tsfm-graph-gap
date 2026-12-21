@@ -21,6 +21,8 @@ if __name__ == "__main__":
     ap.add_argument("--results", default="results")
     ap.add_argument("--seed", type=int, default=651)
     ap.add_argument("--calendar", action="store_true", help="guide C24 P1: time-of-day + historical-average input")
+    ap.add_argument("--cal-parts", default="all", choices=["all", "tod", "ha"], dest="cal_parts",
+                    help="guide §0.9 P15: which calendar features to include when --calendar is set")
     ap.add_argument("--layers", type=int, default=1, choices=[1, 2], help="2 = guide Ablation 1")
     ap.add_argument("--hf-repo", default=None, help="push each run's best.pt and log.jsonl here (tgg.ckpt.push)")
     a = ap.parse_args()
@@ -31,7 +33,7 @@ if __name__ == "__main__":
             print(f"=== {a.cache_name} {variant} f{fraction} ===", flush=True)
             res = run(cache_name=a.cache_name, variant=variant, fraction=fraction, mode=a.mode, ds=a.ds,
                       data=a.data, cache_root=a.cache_root, results=a.results, seed=a.seed,
-                      calendar=a.calendar, layers=a.layers)
+                      calendar=a.calendar, cal_parts=a.cal_parts, layers=a.layers)
             print(json.dumps(res, default=str), flush=True)
             if a.hf_repo:                                        # off-VM copy, sha256-verified, after every run
                 from tgg.ckpt import push
