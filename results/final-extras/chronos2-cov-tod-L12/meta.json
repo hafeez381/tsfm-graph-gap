@@ -1,0 +1,10 @@
+{
+  "git_sha": "90f1e53e4e9c1f1d393f82ae185c5b967c3e6ffe",
+  "run_id": "chronos2-cov-tod-L12",
+  "ds": "metr_la",
+  "L": 12,
+  "covariates": "tod",
+  "group": "univariate_per_sensor",
+  "ha_fit_end": null,
+  "wall_seconds": 2712.29
+}

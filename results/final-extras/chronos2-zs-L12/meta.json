@@ -1,0 +1,9 @@
+{
+  "git_sha": "90f1e53e4e9c1f1d393f82ae185c5b967c3e6ffe",
+  "run_id": "chronos2-zs-L12",
+  "ds": "metr_la",
+  "L": 12,
+  "covariates": "none",
+  "group": "multivariate_per_window",
+  "wall_seconds": 560.31
+}
