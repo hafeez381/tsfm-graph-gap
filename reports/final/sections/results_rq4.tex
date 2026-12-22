@@ -1,0 +1,12 @@
+\subsection{Does a Frozen Encoder Lose Less Accuracy When Data Are Missing?}\label{sec:rq4}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics{figures/rq34_robustness.pdf}
+  \caption{60-minute test MAE on the remaining METR-LA sensors ($L = 12$, seed 651, mean of three random draws) when (a) sensors are dropped or (b) road edges are removed at test time.}
+  \label{fig:rq34-robustness}
+\end{figure}
+
+\paragraph{The GAT adapter loses less accuracy because it barely uses its neighbors.} With 25\% of the sensors dropped at test time, the error on the remaining sensors rose by 0.02~mph for the GAT adapter and by 0.94~mph for Graph WaveNet (\Cref{fig:rq34-robustness}, rises in Appendix~\ref{app:rq34}, \Cref{tab:app-rq4-rises}). Reading the neighbors had lowered its error by only 0.05~mph relative to the MLP adapter (\Cref{tab:rq2-main}), so removing them changes little. Graph WaveNet still had the lower error in every setting except 50\% of sensors dropped, where it reached 5.52 against 5.36~mph for the GAT adapter.
+
+\paragraph{When a sensor has no recent readings, its weekly profile is the best forecast.} We also scored the 26,721 test windows in which a sensor has no reading in its own lookback but a neighbor does. Here the historical average replaces $\hat{\vec{y}}^{(0)}_i$ in \Cref{eq:adapter}, and Graph WaveNet reads the last observed speed carried forward. The historical average reached 5.53~mph, against 6.46~mph for the GAT adapter, 7.56~mph for Graph WaveNet and 7.93~mph for the MLP adapter (Appendix~\ref{app:rq34}, \Cref{tab:app-blind}). Reading neighbors recovers part of the missing input but does not beat the profile.

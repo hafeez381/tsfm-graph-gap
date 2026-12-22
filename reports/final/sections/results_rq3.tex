@@ -1,0 +1,14 @@
+\subsection{Does a Frozen Encoder Need Less Data Than an STGNN?}\label{sec:rq3}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics{figures/rq34_learning_curves.pdf}
+  \caption{60-minute test MAE on METR-LA ($P_{\text{all}}$, $L = 12$, seed 651) by share of the training data. The curves of PatchTST and full fine-tuning overlap. The open square marks the calendar MLP at 5\%, which equals the zero-shot forecast.}
+  \label{fig:rq34-curves}
+\end{figure}
+
+\paragraph{Graph WaveNet stays ahead with 5\% of the training data.} We predicted that the GAT adapter would beat Graph WaveNet at 5\%, because its encoder is pre-trained and it has 37,836 trained parameters against 301,208. Graph WaveNet instead reached 4.31~mph against 5.42~mph for the GAT adapter, a difference of 1.11~mph [0.94, 1.25] (\Cref{fig:rq34-curves}, values in Appendix~\ref{app:rq34}, \Cref{tab:app-fewshot}). The gap closure of the GAT adapter rose from 0.25 to 0.32 as the data shrank, but this reflects a weaker Graph WaveNet, since the error of the adapter did not fall. At 100\%, the adapter took 894~s of GPU time against 14,128~s for Graph WaveNet.
+
+\paragraph{Adapters without the calendar and univariate baselines gain little from more data.} Their errors changed by at most 0.10~mph between 5\% and 100\% of the training data. Full fine-tuning of the 47.7 million weights of Chronos-Bolt and PatchTST trained from scratch both stayed at 4.98 to 4.99~mph. Two models that differ in size and pre-training reach the same error, which suggests that the one-hour input of a single sensor is what limits them.
+
+\paragraph{The weekly profile needs training data that cover the week.} The profile averages the readings of each of the $7 \times 24 \times 12 = 2{,}016$ five-minute slots of the week. At 25\% (20.6 days), the calendar MLP closed $G = 0.75$ overall and $G = 1.03$ [0.97, 1.12] at onsets, where it is on par with Graph WaveNet. Overall it trailed by 0.53~mph, because its steady error was higher (Appendix~\ref{app:rq34}, \Cref{tab:app-cal-fewshot}). At 5\% (4.1 days), some slots have no reading and the others have one, so the profile only copies single days. Validation error rose from the first training step, so the selected checkpoint was the zero-initialized one and both calendar adapters equaled the zero-shot forecast.

@@ -1,0 +1,23 @@
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Model & $P_{\text{all}}$ & $P_{\text{onset}}$ & $P_{\text{steady}}$ & $P_{\text{graph-hi}}$ & $P_{\text{graph-lo}}$ & $G$ on $P_{\text{all}}$ (95\% CI) & $G$ on $P_{\text{onset}}$ (95\% CI) \\
+\midrule
+Zero-shot Chronos-Bolt & 5.93 & 22.40 & 1.57 & 7.43 & 4.56 & -- & -- \\
+\midrule
+MLP adapter & 5.41 & 22.60 & 1.57 & 6.71 & 4.20 & 0.22 [0.21, 0.23] & $-$0.02 [$-$0.03, $-$0.02] \\
+GAT adapter & 5.36 & 22.10 & 1.61 & 6.59 & 4.22 & 0.25 [0.24, 0.26] & 0.04 [0.03, 0.04] \\
+Full-attention adapter & 5.33 & 21.60 & 1.66 & 6.55 & 4.22 & 0.26 [0.25, 0.26] & 0.09 [0.08, 0.10] \\
+Learned-graph adapter & 5.33 & 20.88 & 1.63 & 6.58 & 4.15 & 0.26 [0.25, 0.27] & 0.18 [0.16, 0.20] \\
+\midrule
+MLP, time of day only & 5.24 & 22.20 & 1.56 & 6.49 & 4.09 & 0.29 [0.28, 0.30] & 0.02 [0.01, 0.04] \\
+MLP, historical average only & 3.96 & 14.60 & 1.65 & 4.88 & 3.12 & 0.84 [0.81, 0.87] & 0.92 [0.86, 0.98] \\
+Calendar MLP (both) & 3.91 & 15.26 & 1.52 & 4.84 & 3.06 & 0.86 [0.83, 0.89] & 0.84 [0.78, 0.90] \\
+Calendar GAT & 4.22 & 15.78 & 1.67 & 5.09 & 3.42 & 0.73 [0.71, 0.75] & 0.78 [0.73, 0.83] \\
+Calendar learned graph & 4.18 & 16.25 & 1.57 & 5.14 & 3.29 & 0.75 [0.73, 0.77] & 0.72 [0.67, 0.77] \\
+Fixed blend (12 weights) & 4.21 & 13.74 & 1.82 & 5.21 & 3.32 & 0.74 [0.69, 0.77] & 1.02 [0.95, 1.10] \\
+\midrule
+Graph WaveNet & 3.59 & 13.92 & 1.44 & 4.23 & 2.94 & -- & -- \\
+Graph WaveNet, no time of day & 3.65 & 14.53 & 1.42 & 4.30 & 2.99 & -- & -- \\
+\bottomrule
+\end{tabular}

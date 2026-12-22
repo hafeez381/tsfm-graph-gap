@@ -1,0 +1,31 @@
+\subsection{Does the Road Graph or the Weekly Profile Close the Gap?}\label{sec:rq2}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics{figures/rq12_calendar_turn.pdf}
+  \caption{Gap closure $G$ at 60 minutes with 95\% intervals (seed 651, Chronos-Bolt, $L = 12$) on (a) METR-LA and (b) PeMS-Bay. ToD is time of day, HA is historical average and Cal.\ is both. The horizontal lines mark $G = 0.5$ and $G = 1$, where the adapter matches Graph WaveNet.}
+  \label{fig:rq2-turn}
+\end{figure*}
+
+\begin{table*}[t]
+  \centering\footnotesize
+  \caption{60-minute test MAE (mph) by population and gap closure $G$ on METR-LA ($L = 12$, 100\% of the training data, seed 651), with 95\% confidence intervals (CI).}
+  \label{tab:rq2-main}
+  \input{tables/rq12_rq2_main}
+\end{table*}
+
+\paragraph{Road-graph attention closes a quarter of the gap, and most of that comes from the trained head.} We predicted that the GAT adapter would close at least half of the gap in \Cref{eq:gap-closure}, because upstream neighbors slow down before a jam reaches the target sensor. On METR-LA it closed $G = 0.25$, and the MLP adapter, which reads no neighbors, already closed $G = 0.22$ (\Cref{tab:rq2-main}). The graph helped at onsets, where it lowered the error of the MLP adapter by 0.50~mph [0.43, 0.57]. The onset gain appeared in all three seeds (Appendix~\ref{app:rq12}, \Cref{tab:app-rq2-seeds}), with TimesFM 2.5 and on PeMS-Bay (\Cref{tab:app-rq2-variants}).
+
+\paragraph{Attention stays close to a uniform average of the neighbors.} An adapter that averages its neighbors almost evenly cannot single out the one that has already slowed. We measure this with the entropy of the attention weights divided by its maximum,
+\begin{equation*}
+  \eta_i^{k} = -\frac{1}{\ln \lvert \mathcal{N}(i) \cup \{i\} \rvert} \sum_{j \in \mathcal{N}(i) \cup \{i\}} \alpha_{ij}^{k} \ln \alpha_{ij}^{k},
+\end{equation*}
+where $\lvert \mathcal{N}(i) \cup \{i\} \rvert \ge 2$ is the number of sensors in the neighborhood. It is $1$ when all of them get the same weight and approaches $0$ as one sensor gets all of it. Its mean was 0.985 (Appendix~\ref{app:rq12}, \Cref{tab:app-rq2-diag}). For the median neighborhood of 15 sensors, this matches equal weights on $15^{0.985} \approx 14.4$ sensors. For 99.2\% of onsets, the GAT forecast issued five minutes earlier did not fall below the congestion threshold, against 79.9\% for Graph WaveNet. GATv2, wider neighborhoods and a second layer did not help, since they changed onset error by $-0.04$ to $+0.13$~mph (\Cref{tab:app-rq2-variants}). Reading sensors beyond the road neighbors helped more. Relative to the GAT adapter, onset error fell by 0.49~mph with full attention and by 1.21~mph with the learned graph. The learned neighbors had less similar weekly profiles than road neighbors (\Cref{tab:app-rq2-diag}), so profile similarity does not explain its gain.
+
+\paragraph{Each sensor's weekly profile closes most of the gap.} One hour of speeds does not show whether a sensor is about to enter its usual rush hour. With the calendar input, the MLP adapter closed $G = (5.93 - 3.91)/(5.93 - 3.59) \approx 0.86$ on METR-LA without reading any neighbor (\Cref{fig:rq2-turn}a, \Cref{tab:rq2-main}). The historical-average values $r_{i,\tau}$ of \Cref{eq:calendar} alone closed $G = 0.84$ and the time of day alone $G = 0.29$, likely because a head shared by all sensors cannot turn the time of day into a separate pattern for each sensor. On PeMS-Bay the calendar MLP closed $G = 0.92$ and had a lower onset error than Graph WaveNet, 11.12 against 12.19~mph (\Cref{fig:rq2-turn}b, \Cref{tab:app-rq1-pop,tab:app-rq2-variants}).
+
+\paragraph{Adding a graph to the calendar adapter raises its error.} On METR-LA the calendar GAT was worse than the calendar MLP by 0.31 to 0.34~mph across three seeds (\Cref{tab:app-rq2-seeds}), and the learned graph with the calendar was worse by 0.27~mph [0.22, 0.31]. On PeMS-Bay the calendar GAT was worse by 0.30~mph [0.23, 0.37]. A likely reason is that near-uniform attention averages the neighbors' weekly profiles into the sensor's own, although we did not measure attention in the calendar adapters.
+
+\paragraph{A fixed blend is better at onsets and worse overall.} The blend of the zero-shot forecast and the historical average closed $G = 0.74$ overall, below the calendar MLP, but had the lower onset error, 13.74 against 15.26~mph (\Cref{tab:rq2-main}). The blend applies the same share of the historical average in every window, whereas the calendar MLP adjusts it to the window. The calendar MLP minimizes the mean error over all windows, of which few are onsets, which likely explains why it is less accurate there.
+
+\paragraph{A longer lookback does not replace the weekly profile.} With a one-day lookback, the MLP adapter still trailed the one-hour calendar MLP by 0.50~mph [0.35, 0.68] (\Cref{tab:app-rq2-variants}). The error of Graph WaveNet rose by 0.06~mph [0.04, 0.09] when it was trained without the time of day (\Cref{tab:rq2-main}), so its lead does not depend on that input. Giving Chronos-2 the same calendar values as covariates, without training, raised its error by 0.23~mph [0.15, 0.30] (Appendix~\ref{app:rq12}, \Cref{tab:rq2-chronos2}). The weekly profile therefore helped when an adapter was trained to use it.

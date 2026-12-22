@@ -1,0 +1,21 @@
+\subsection{How Large Is the Zero-Shot Gap and Where Is It Largest?}\label{sec:rq1}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics{figures/rq12_gap_horizon_pop.pdf}
+  \caption{Zero-shot error and gap to Graph WaveNet (seed 651). (a) Test MAE on METR-LA by forecast horizon. (b) 60-minute MAE of zero-shot Chronos-Bolt ($L = 12$) minus that of Graph WaveNet, by test population, with 95\% intervals.}
+  \label{fig:rq1-gap}
+\end{figure*}
+
+\begin{table}[t]
+  \centering\footnotesize
+  \caption{Test MAE (mph) on METR-LA $P_{\text{all}}$ (seed 651). Gap is the 60-minute MAE minus that of Graph WaveNet, with a 95\% confidence interval (CI). Chronos-2 reads all sensors as one group.}
+  \label{tab:rq1-main}
+  \input{tables/rq12_rq1_main}
+\end{table}
+
+\paragraph{Every zero-shot model trails Graph WaveNet, and the gap grows with the horizon.} A univariate model extrapolates the last readings of one sensor, whereas Graph WaveNet also reads the other sensors and the time of day. At 60 minutes on METR-LA the gap ranged from 0.94~mph for TimesFM 2.5 with a one-day lookback to 2.35~mph for Chronos-Bolt with a one-hour lookback (\Cref{tab:rq1-main}). Chronos-Bolt with a one-hour lookback beat the last-value baseline at 15 minutes but not at 30 minutes (\Cref{fig:rq1-gap}a). A one-day lookback lowered the 60-minute error of all three models, yet each stayed above the historical average, likely because one day does not show how the same hour looks on other weekdays. Our Graph WaveNet reached 3.59~mph at 60 minutes against the published 3.53~mph~\citep{wu2019graphwavenetdeepspatialtemporal}.
+
+\paragraph{The gap is largest at congestion onsets and on graph-dependent sensors.} Before an onset, the sensor's own last hour shows free flow, so its history gives little sign of the drop. Zero-shot Chronos-Bolt trailed Graph WaveNet by 8.48~mph [7.48, 9.35] on onset windows and by 0.13~mph [0.09, 0.16] on steady windows (\Cref{fig:rq1-gap}b, Appendix~\ref{app:rq12}, \Cref{tab:app-rq1-pop}). Onsets are 4.73\% of windows, so they make up $0.0473 \times 8.48 / 2.35 \approx 17\%$ of the gap. The gap was 3.20~mph on $P_{\text{graph-hi}}$ against 1.61~mph on $P_{\text{graph-lo}}$.
+
+\paragraph{PeMS-Bay shows the same pattern.} Chronos-Bolt trailed Graph WaveNet by 1.71~mph [1.36, 2.03] overall, by 10.68~mph on onset windows and by 0.21~mph on steady windows (\Cref{fig:rq1-gap}b). A gap that is largest at onsets is consistent with missing neighbors and also with a missing weekly pattern, because rush-hour jams recur. The adapters separate the two.

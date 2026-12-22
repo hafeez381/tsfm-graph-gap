@@ -1,0 +1,88 @@
+\documentclass{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\usepackage[accepted]{icml2026}
+\makeatletter\renewcommand{\Notice@String}{}\makeatother
+\hypersetup{pdfsubject={AI651 DLSTG final project report}}
+\setlength{\parskip}{6pt plus 1.5pt minus 0.5pt}
+\renewcommand{\ttdefault}{cmtt}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+\makeatletter\setlength{\@fptop}{0pt}\makeatother
+
+\icmltitlerunning{Do Time-Series Foundation Models Need a Graph?}
+
+\begin{document}
+
+\twocolumn[
+  \icmltitle{Do Time-Series Foundation Models Need a Graph?\\
+    Adapting Frozen Forecasters on Road Networks}
+
+  \begin{icmlauthorlist}
+    \icmlauthor{Abdul Hafeez}{lums}
+    \icmlauthor{Huzaifa Abid}{lums}
+    \icmlauthor{Israr Ali}{lums}
+  \end{icmlauthorlist}
+
+  \icmlaffiliation{lums}{Deep Learning for Space, Time and Graphs, Fall 2026, Lahore University of Management Sciences (LUMS), Lahore, Pakistan}
+
+  \icmlcorrespondingauthor{Abdul Hafeez}{25280098@lums.edu.pk}
+  \icmlcorrespondingauthor{Huzaifa Abid}{25280009@lums.edu.pk}
+  \icmlcorrespondingauthor{Israr Ali}{25280102@lums.edu.pk}
+
+  \icmlkeywords{Time-Series Foundation Models, Spatio-Temporal Graph Neural Networks, Traffic Forecasting, Graph Attention Adapters}
+
+  \vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+\input{sections/intro}
+
+\section{Related Work}\label{sec:related}
+\input{sections/related}
+
+\section{Methodology}\label{sec:method}
+\input{sections/method}
+
+\section{Results}\label{sec:results}
+\input{sections/results_rq1}
+\input{sections/results_rq2}
+\input{sections/results_rq3}
+\input{sections/results_rq4}
+
+\section{Conclusion}\label{sec:conclusion}
+\input{sections/conclusion}
+
+\bibliography{refs,refs_robust,refs_runner}
+\bibliographystyle{icml2026}
+
+\section*{LLM Usage Statement}\label{sec:llm}
+\input{sections/llm}
+
+\appendix
+\input{sections/appendix_method}
+\input{sections/appendix_rq12}
+\input{sections/appendix_rq34}
+
+\end{document}
