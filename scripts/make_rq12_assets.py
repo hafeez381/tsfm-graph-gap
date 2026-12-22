@@ -81,7 +81,7 @@ def _fmt_ci(v: float, lo: float, hi: float, dec: int = 2, signed: bool = False) 
 
 def make_fig_rq1(root: pathlib.Path, fig_dir: pathlib.Path) -> None:
     """Two-panel RQ1 figure: (a) horizon curves on METR-LA, (b) 60-min gap by population on METR-LA and PeMS-Bay."""
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(7.05, 2.45), gridspec_kw={"width_ratios": [1.15, 1.0]})
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(6.7, 2.45), gridspec_kw={"width_ratios": [1.15, 1.0]})
     horizons = np.arange(1, 13) * 5
 
     series = [
@@ -93,7 +93,7 @@ def make_fig_rq1(root: pathlib.Path, fig_dir: pathlib.Path) -> None:
         ("Chronos-2 ($L=288$)", "chronos2-zs-L288", "#2ca02c", "--", "P"),
         ("Last value", "last-value-metr_la", "#7f7f7f", ":", None),
         ("Historical avg.", "hist-avg-metr_la", "#444444", "-.", None),
-        ("Graph WaveNet 100%", "gwn-L12-f100-s651", "#d62728", "-", "x"),
+        ("Graph WaveNet", "gwn-L12-f100-s651", "#d62728", "-", "x"),
     ]
     for label, rel, color, ls, mk in series:
         y = _mae_curve(root, rel, "all")
@@ -102,7 +102,7 @@ def make_fig_rq1(root: pathlib.Path, fig_dir: pathlib.Path) -> None:
     ax_a.set_xlabel("Forecast horizon (minutes)")
     ax_a.set_ylabel("Test MAE on $P_{\\mathrm{all}}$ (mph)")
     ax_a.set_xticks([5, 15, 30, 45, 60])
-    ax_a.set_ylim(2.1, 6.65)
+    ax_a.set_ylim(2.1, 8.6)
     ax_a.grid(axis="y", linestyle=":", linewidth=0.45, alpha=0.6)
     ax_a.text(-0.15, 1.04, "(a)", transform=ax_a.transAxes, fontweight="bold", fontsize=9)
     ax_a.legend(loc="upper left", frameon=False, ncol=2, columnspacing=0.8, handlelength=1.6, fontsize=6.4)
@@ -148,7 +148,7 @@ def make_fig_rq1(root: pathlib.Path, fig_dir: pathlib.Path) -> None:
 
 def make_fig_rq2(root: pathlib.Path, fig_dir: pathlib.Path) -> None:
     """Two-panel RQ2 figure: 60-min gap closure G on (a) METR-LA and (b) PeMS-Bay for P_all and P_onset."""
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(7.05, 2.55), gridspec_kw={"width_ratios": [1.65, 1.0]}, sharey=True)
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(6.7, 2.55), gridspec_kw={"width_ratios": [1.65, 1.0]}, sharey=True)
 
     m_zs = _load_ds(root, "adapter-matrix-bolt-L12/bolt-zs-L12")
     m_st = _load_ds(root, "gwn-L12-f100-s651")
