@@ -1,0 +1,48 @@
+\section{Zero-Shot Gap and Adapters: Supplementary Results}\label{app:rq12}
+
+\paragraph{The gap by population.} \Cref{tab:app-rq1-pop} gives the errors of both models behind each bar of \Cref{fig:rq1-gap}b.
+
+\begin{table}[!htbp]
+  \centering\footnotesize
+  \caption{60-minute test MAE (mph) of zero-shot Chronos-Bolt ($L = 12$) and Graph WaveNet by population (seed 651).}
+  \label{tab:app-rq1-pop}
+  \input{tables/rq12_app_rq1_pop}
+\end{table}
+
+\paragraph{Attention weights and learned neighbors.} Entropy is $\eta_i^{k}$ averaged over heads, sensors and windows. The first rows of \Cref{tab:app-rq2-diag} show that attention stays near uniform at onsets too, and that few onsets are forecast in advance. The last rows compare the weekly profile of each sensor with those of its road neighbors, of its learned neighbors and of random sensors.
+
+\begin{table}[!htbp]
+  \centering\footnotesize
+  \caption{Attention and neighbor statistics on the METR-LA test split ($L = 12$). An onset counts as missed when the forecast issued five minutes earlier stays above $0.6\,v_i$. Attention and onset rows use seed 651, and the learned graph averages three seeds.}
+  \label{tab:app-rq2-diag}
+  \input{tables/rq12_app_rq2_diag}
+\end{table}
+
+\onecolumn
+\raggedbottom
+\paragraph{Differences across seeds.} In \Cref{tab:app-rq2-seeds}, the onset gain of the GAT adapter, the gain from the calendar input and the loss from adding a graph to it keep their sign in all three seeds.
+
+\begin{table}[!htbp]
+  \centering\footnotesize
+  \caption{Differences in 60-minute test MAE (mph) between adapters trained with the same seed on METR-LA ($L = 12$), with 95\% intervals. Negative values favor the first adapter.}
+  \label{tab:app-rq2-seeds}
+  \input{tables/rq12_app_rq2_seeds}
+\end{table}
+
+\paragraph{Other adapters, encoders and lookbacks.} \Cref{tab:app-rq2-variants} covers the settings outside \Cref{tab:rq2-main}. For TimesFM 2.5 and for $L = 288$, $G$ starts from the zero-shot error of that encoder and lookback. No $G$ on $P_{\text{onset}}$ was computed for $L = 288$.
+
+\begin{table}[!htbp]
+  \centering\footnotesize
+  \caption{60-minute test MAE (mph) and gap closure $G$ of further adapters (100\% of the training data, seed 651), with 95\% intervals. The encoder is Chronos-Bolt unless TimesFM is named.}
+  \label{tab:app-rq2-variants}
+  \input{tables/rq12_app_rq2_variants}
+\end{table}
+
+\paragraph{Calendar covariates in Chronos-2.} \Cref{tab:rq2-chronos2} shows that the covariates lowered the onset error of univariate Chronos-2 but raised its steady error, which makes it worse overall.
+
+\begin{table}[!htbp]
+  \centering\footnotesize
+  \caption{60-minute test MAE (mph) of zero-shot Chronos-2 with time-of-day (ToD) and historical-average (HA) covariates, and of the trained calendar MLP (METR-LA, $L = 12$, seed 651).}
+  \label{tab:rq2-chronos2}
+  \input{tables/rq12_rq2_chronos2}
+\end{table}

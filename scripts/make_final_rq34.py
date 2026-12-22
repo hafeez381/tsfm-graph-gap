@@ -83,8 +83,8 @@ def build_rq3_figure(results: Path, out: Path, preview: Path | None = None) -> P
     zs_mae = _mae60(results / "adapter-matrix-bolt-L12/bolt-zs-L12")
     ha_mae = _mae60(results / "hist-avg-metr_la")
 
-    fig, ax = plt.subplots(figsize=(3.45, 2.35))
-    ax.axhline(zs_mae, color="0.45", ls=":", lw=0.9, label="Zero-shot Bolt")
+    fig, ax = plt.subplots(figsize=(3.2, 2.7))
+    ax.axhline(zs_mae, color="0.45", ls=":", lw=0.9, label="Zero-shot")
     ax.axhline(ha_mae, color="0.25", ls="-.", lw=0.8, label="Historical average")
 
     for label, paths, color, marker, ls in series:
@@ -108,7 +108,7 @@ def build_rq3_figure(results: Path, out: Path, preview: Path | None = None) -> P
 
     ax.legend(
         loc="upper center",
-        bbox_to_anchor=(0.5, 1.29),
+        bbox_to_anchor=(0.5, 1.25),
         ncol=2,
         frameon=False,
         columnspacing=1.0,
@@ -148,7 +148,7 @@ def build_rq4_figure(results: Path, out: Path, preview: Path | None = None) -> P
     edge_gat = [gat0, _mean_mae("edge25", "gat"), _mean_mae("edge50", "gat")]
     edge_mlp = [mlp0, _mean_mae("edge25", "mlp"), _mean_mae("edge50", "mlp")]
 
-    fig, axes = plt.subplots(1, 2, figsize=(3.45, 2.05), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(3.2, 2.6), sharey=True)
 
     for ax, xs, gwn_y, gat_y, mlp_y, xlabel, tag in [
         (axes[0], drop_x, drop_gwn, drop_gat, drop_mlp, "Sensors dropped (%)", "(a)"),
@@ -172,7 +172,7 @@ def build_rq4_figure(results: Path, out: Path, preview: Path | None = None) -> P
         handles,
         labels,
         loc="upper center",
-        bbox_to_anchor=(0.52, 1.13),
+        bbox_to_anchor=(0.52, 1.1),
         ncol=3,
         frameon=False,
         columnspacing=0.8,

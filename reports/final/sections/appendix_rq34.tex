@@ -1,0 +1,80 @@
+\section{Training Data and Missing Data: Supplementary Results}\label{app:rq34}
+
+\paragraph{Errors and cost by share of training data.} \Cref{tab:app-fewshot} gives the values of \Cref{fig:rq34-curves} with the size and training time of each model. The time of an adapter includes 491~s for computing the embeddings of the frozen encoder.
+
+\begin{table}[!htbp]
+  \centering\footnotesize
+  \caption{60-minute test MAE (mph) on METR-LA ($P_{\text{all}}$, $L = 12$, seed 651) by share of the training data, with trained parameters and T4 GPU time at 100\%.}
+  \label{tab:app-fewshot}
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    Model & 100\% & 25\% & 5\% & Trained parameters & GPU time (s) \\
+    \midrule
+    Graph WaveNet & 3.59 & 3.79 & 4.31 & 301{,}208 & 14{,}128 \\
+    Calendar MLP & 3.91 & 4.32 & 5.93 & 40{,}140 & 758 \\
+    Calendar GAT & 4.22 & 4.39 & 5.93 & 40{,}140 & 808 \\
+    PatchTST & 4.98 & 4.98 & 4.99 & 101{,}836 & 982 \\
+    Full fine-tuning & 4.98 & 4.98 & 4.99 & 47{,}718{,}016 & 1{,}199 \\
+    Full-attention adapter & 5.33 & 5.33 & 5.43 & 37{,}836 & 812 \\
+    GAT adapter & 5.36 & 5.34 & 5.42 & 37{,}836 & 894 \\
+    MLP adapter & 5.41 & 5.40 & 5.41 & 37{,}836 & 731 \\
+    \midrule
+    $G$ of the GAT adapter & 0.25 & 0.28 & 0.32 & -- & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Calendar adapters at 25\%.} In \Cref{tab:app-cal-fewshot}, the calendar MLP trails Graph WaveNet on steady windows but not at onsets, and the calendar GAT is again worse than the calendar MLP overall.
+
+\begin{table}[!htbp]
+  \centering\footnotesize
+  \caption{60-minute test MAE (mph) and gap closure $G$ on METR-LA with 25\% of the training data ($L = 12$, seed 651), with 95\% intervals. $G$ uses Graph WaveNet trained on the same 25\%.}
+  \label{tab:app-cal-fewshot}
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    Model & $P_{\text{all}}$ & $P_{\text{onset}}$ & $P_{\text{steady}}$ & $G$ on $P_{\text{all}}$ (95\% CI) & $G$ on $P_{\text{onset}}$ (95\% CI) \\
+    \midrule
+    GAT adapter & 5.34 & 22.04 & 1.62 & 0.28 [0.26, 0.29] & 0.05 [0.03, 0.06] \\
+    Calendar MLP & 4.32 & 14.37 & 1.93 & 0.75 [0.71, 0.79] & 1.03 [0.97, 1.12] \\
+    Calendar GAT & 4.39 & 15.45 & 1.80 & 0.72 [0.69, 0.75] & 0.90 [0.85, 0.96] \\
+    Graph WaveNet & 3.79 & 14.63 & 1.49 & -- & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Error rises with missing sensors and edges.} Each rise in \Cref{tab:app-rq4-rises} is the MAE on the remaining sensors minus the MAE of the same model on the same sensors with nothing removed. The MLP adapter reads no neighbors, so its rise is zero in every setting.
+
+\begin{table}[!htbp]
+  \centering\footnotesize
+  \caption{Rise in 60-minute test MAE (mph) on the remaining METR-LA sensors ($L = 12$, seed 651, mean of three random draws), with 95\% intervals on the difference.}
+  \label{tab:app-rq4-rises}
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Setting & GAT adapter & Graph WaveNet & Difference (95\% CI) \\
+    \midrule
+    10\% of sensors dropped & +0.01 & +0.20 & $-$0.19 [$-$0.22, $-$0.17] \\
+    25\% of sensors dropped & +0.02 & +0.94 & $-$0.92 [$-$1.01, $-$0.83] \\
+    50\% of sensors dropped & +0.05 & +1.94 & $-$1.89 [$-$2.11, $-$1.64] \\
+    25\% of edges removed & +0.02 & +0.48 & $-$0.46 [$-$0.52, $-$0.40] \\
+    50\% of edges removed & +0.05 & +1.32 & $-$1.27 [$-$1.41, $-$1.11] \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Sensors without recent readings.} \Cref{tab:app-blind} compares each model with the historical average on these windows. All three trained models are worse.
+
+\begin{table}[!htbp]
+  \centering\footnotesize
+  \caption{60-minute test MAE (mph) on the 26,721 METR-LA sensor windows with an empty lookback and at least one observed neighbor (seed 651), with 95\% intervals on the difference.}
+  \label{tab:app-blind}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Model & MAE & Minus historical average (95\% CI) \\
+    \midrule
+    Historical average & 5.53 & -- \\
+    GAT adapter & 6.46 & +0.92 [+0.45, +1.44] \\
+    Graph WaveNet & 7.56 & +2.03 [+0.98, +3.19] \\
+    MLP adapter & 7.93 & +2.40 [+2.00, +2.81] \\
+    \bottomrule
+  \end{tabular}
+\end{table}

@@ -1,0 +1,48 @@
+\section{Methodology: Supplementary Details}\label{app:method}
+
+\paragraph{Datasets.} \Cref{tab:app-data} gives the size of each network, its road graph and the test split. The bootstrap resamples the test days. A sensor window pairs one sensor with one time window, and the shares are fractions of the scored sensor windows.
+
+\begin{table}[!htbp]
+  \centering\footnotesize
+  \caption{Dataset, road graph and test-split statistics.}
+  \label{tab:app-data}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Quantity & METR-LA & PeMS-Bay \\
+    \midrule
+    Sensors $N$ & 207 & 325 \\
+    Five-minute steps $T$ & 34{,}272 & 52{,}128 \\
+    Missing readings & 8.11\% & 0.03\% \\
+    Directed road edges & 1{,}515 & 2{,}369 \\
+    Median size of $\mathcal{N}(i) \cup \{i\}$ & 15 & 13 \\
+    \midrule
+    Test days & 24 & 37 \\
+    Test windows & 6{,}843 & 10{,}415 \\
+    Scored sensor windows & 1{,}279{,}788 & 3{,}384{,}875 \\
+    Share in $P_{\text{onset}}$ & 4.73\% & 2.56\% \\
+    Share in $P_{\text{steady}}$ & 39.72\% & 80.08\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Training settings.} \Cref{tab:app-hparams} lists the settings of every trained model, with Adam~\citep{kingma2017adammethodstochasticoptimization} or its variant AdamW as optimizer. Patience counts validation checks without improvement before training stops. All models were trained on NVIDIA T4 GPUs.
+
+\begin{table}[!htbp]
+  \centering\footnotesize
+  \caption{Training settings of the adapters and trained baselines.}
+  \label{tab:app-hparams}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}llll@{}}
+  \toprule
+  Setting & Adapters and & Graph & Full \\
+   & PatchTST & WaveNet & fine-tuning \\
+  \midrule
+  Optimizer & Adam & Adam & AdamW \\
+  Weight decay & 0 & $10^{-4}$ & $10^{-2}$ \\
+  Learning rate & $10^{-3}$ & $10^{-3}$ & $10^{-5}$ \\
+  Batch size & 32 windows & 64 windows & 256 series \\
+  Maximum length & 20{,}000 steps & 100 epochs & 20{,}000 steps \\
+  Patience & 10 & 20 & 5 \\
+  \bottomrule
+  \end{tabular}
+\end{table}

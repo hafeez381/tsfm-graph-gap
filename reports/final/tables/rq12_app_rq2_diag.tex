@@ -1,0 +1,19 @@
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llr@{}}
+\toprule
+Quantity & Group & Value \\
+\midrule
+Mean attention entropy $\eta_i^{k}$ & All windows & 0.985 \\
+ & Onset windows & 0.982 \\
+ & Steady windows & 0.987 \\
+\midrule
+Missed onsets out of 5{,}473 & Zero-shot Chronos-Bolt & 96.5\% \\
+ & MLP adapter & 99.9\% \\
+ & GAT adapter & 99.2\% \\
+ & Graph WaveNet & 79.9\% \\
+\midrule
+Correlation of weekly profiles & Road neighbors & 0.585 \\
+ & Learned neighbors & 0.378 \\
+ & Random sensors & 0.322 \\
+\bottomrule
+\end{tabular}

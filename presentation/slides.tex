@@ -1,0 +1,327 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\mode<presentation>
+{
+  \usetheme{Madrid}
+  \usefonttheme{serif}
+  \setbeamertemplate{navigation symbols}{}
+}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\renewcommand{\ttdefault}{cmtt}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,backgrounds,shapes.geometric,shapes.misc}
+
+% Freeway-sign palette: highway green structure, congestion red alerts
+\definecolor{freeway}{HTML}{00653A}
+\definecolor{asphalt}{HTML}{2B333B}
+\definecolor{slate}{HTML}{4A5866}
+\definecolor{siggreen}{HTML}{1B7A54}
+\definecolor{jamred}{HTML}{C0392B}
+\definecolor{amber}{HTML}{B45309}
+\definecolor{roadblue}{HTML}{1D4ED8}
+\usecolortheme[named=freeway]{structure}
+\setbeamercolor{alerted text}{fg=jamred}
+\setbeamercolor{block title alerted}{fg=white,bg=jamred}
+\setbeamercolor{block body alerted}{bg=jamred!7}
+
+% Footer: title and slide number (title 0/6, main slides 1/6 to 6/6, references unnumbered)
+\newif\ifshownum \shownumtrue
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.25ex,dp=1ex,center]{title in head/foot}%
+      \usebeamerfont{title in head/foot}\insertshorttitle
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.25ex,dp=1ex,right]{date in head/foot}%
+      \usebeamerfont{date in head/foot}%
+      \ifshownum\the\numexpr\value{framenumber}-1\relax{} / 6\fi\hspace*{2ex}%
+    \end{beamercolorbox}}%
+  \vskip0pt%
+}
+
+\title[Do TSFMs Need a Graph?]{Do Time-Series Foundation Models Need a Graph?\\[0.2em]
+  \large Adapting Frozen Forecasters on Road Networks}
+\author[Hafeez $\cdot$ Huzaifa $\cdot$ Israr]{%
+  Abdul Hafeez \texttt{25280098} \quad Huzaifa Abid \texttt{25280009} \quad Israr Ali \texttt{25280102}}
+\institute[LUMS]{AI651 Deep Learning for Space, Time and Graphs\\Lahore University of Management Sciences}
+\date{26 December 2026\\[0.5em]\footnotesize\url{https://github.com/hafeez381/tsfm-graph-gap}}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ---------------------------------------------------------------
+% Slide 1: Introduction & Problem Statement
+% ---------------------------------------------------------------
+\begin{frame}{1. Univariate Foundation Models on a Road Network}
+  \begin{columns}[T]
+    \begin{column}{0.54\textwidth}
+      \textbf{Motivation}
+      \begin{itemize}\small
+        \item Time-series foundation models (TSFMs) forecast unseen series zero-shot after pre-training.
+        \item A univariate TSFM reads one sensor, $p(\vec{y}_i \mid \vec{x}_i)$, while traffic depends on neighbors, $p(\vec{y}_i \mid \{\vec{x}_j\}_{j \in \mathcal{N}(i) \cup \{i\}})$, and on weekly schedules.
+        \item Zero-shot Chronos-2 trails Graph WaveNet on METR-LA at 60 minutes (4.72 against 3.53 mph MAE).
+      \end{itemize}
+      \vspace{0.3em}
+      \textbf{Problem}
+      \begin{itemize}\small
+        \item Speeds $X \in \mathbb{R}^{N \times T}$ from $N$ loop detectors at five-minute steps.
+        \item Map lookback $\vec{x}_i \in \mathbb{R}^{L}$ ($L = 12$, one hour) to the next $H = 12$ steps $\vec{y}_i \in \mathbb{R}^{H}$.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.43\textwidth}
+      \begin{block}{Objectives}
+        \begin{enumerate}\small
+          \item Measure where the zero-shot gap is largest.
+          \item Test whether a graph, a trained head or each sensor's weekly profile closes it.
+          \item Compare data cost from 100\% to 5\% of training data.
+          \item Test robustness to missing sensors.
+        \end{enumerate}
+      \end{block}
+      \vspace{0.3em}
+      \begin{alertblock}{Answer in one line}
+        \small A frozen TSFM needs each sensor's weekly profile more than the road graph.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------
+% Slide 2: Dataset Details
+% ---------------------------------------------------------------
+\begin{frame}{2. METR-LA, PeMS-Bay and the Test Populations}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \begin{center}\footnotesize
+        \begin{tabular}{@{}lrr@{}}
+          \toprule
+          Quantity & METR-LA & PeMS-Bay \\
+          \midrule
+          Sensors $N$ & 207 & 325 \\
+          Five-minute steps $T$ & 34{,}272 & 52{,}128 \\
+          Period & Mar--Jun 2012 & Jan--May 2017 \\
+          Split (chronological) & 70/10/20\% & 70/10/20\% \\
+          Test windows (days) & 6{,}843 (24) & 10{,}415 (37) \\
+          Missing readings & 8.11\% & 0.03\% \\
+          Directed road edges & 1{,}515 & 2{,}369 \\
+          Onset share of test & 4.73\% & 2.56\% \\
+          Steady share of test & 39.72\% & 80.08\% \\
+          \bottomrule
+        \end{tabular}
+      \end{center}
+      \begin{itemize}\footnotesize
+        \item Road graph $A_{ij} = \exp(-\delta_{ij}^2/\sigma^2)$, kept when $\ge 0.1$ (DCRNN).
+        \item PeMS-Bay runs use Chronos-Bolt only, since TimesFM 2.5 and Chronos-2 saw Bay Area PeMS in pre-training.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Test populations, fixed before training}
+        \begin{itemize}\footnotesize
+          \item $P_{\text{all}}$: every scored test sensor window.
+          \item $P_{\text{onset}}$: free flow in the lookback ($\ge 0.6\,v_i$), a target drops below $0.6\,v_i$.
+          \item $P_{\text{steady}}$: all readings within 10\% of the lookback mean.
+          \item $P_{\text{graph-hi}}$, $P_{\text{graph-lo}}$: top and bottom thirds of sensors by graph dependence $\Gamma_i$.
+        \end{itemize}
+      \end{block}
+      \vspace{0.2em}
+      \footnotesize $v_i$ is sensor $i$'s 85th-percentile training speed. Missing data on METR-LA is mostly network-wide (6.27\% of steps have every sensor missing).
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------
+% Slide 3: Architecture & Working Mechanism
+% ---------------------------------------------------------------
+\begin{frame}{3. A Graph Adapter on a Frozen Encoder}
+  \begin{center}
+    \input{figures/adapter_arch}
+  \end{center}
+  \vspace{-0.6em}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      \footnotesize
+      \[
+        \alpha_{ij}^{k} = \operatorname*{softmax}_{j \in \mathcal{N}(i) \cup \{i\}}\operatorname{LeakyReLU}\big(\vec{a}_1^{\,k\top}W^k\vec{z}_i + \vec{a}_2^{\,k\top}W^k\vec{z}_j\big)
+      \]
+      \[
+        \hat{\vec{y}}_i = \hat{\vec{y}}^{(0)}_i + s_i\big(W_g\vec{u}_i + \vec{b}_g\big), \qquad \vec{z}_i = W_p\vec{h}_i + \vec{b}_p \,(+\, W_c\vec{c}_i)
+      \]
+    \end{column}
+    \begin{column}{0.41\textwidth}
+      \begin{itemize}\footnotesize
+        \item Encoders: Chronos-Bolt Small and TimesFM 2.5, frozen, $\vec{h}_i \in \mathbb{R}^{512}$.
+        \item Same budget, different neighbors: road GAT, MLP ($\{i\}$ only), full attention, learned top-10 graph.
+        \item Calendar $\vec{c}_i \in \mathbb{R}^{36}$: time of day and the sensor's weekly historical average.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------
+% Slide 4: Implementation & Training
+% ---------------------------------------------------------------
+\begin{frame}{4. Training and Evaluation}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \begin{center}\footnotesize
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}lrrr@{}}
+          \toprule
+          Model & Parameters & Learning rate & Batch \\
+          \midrule
+          Adapters & 37{,}836 & $10^{-3}$ & 32 windows \\
+          Calendar adapters & 40{,}140 & $10^{-3}$ & 32 windows \\
+          Graph WaveNet (GWN) & 301{,}208 & $10^{-3}$ & 64 windows \\
+          PatchTST (scratch) & 101{,}836 & $10^{-3}$ & 32 windows \\
+          Full fine-tuning & 47.7M & $10^{-5}$ & 256 series \\
+          \bottomrule
+        \end{tabular}
+      \end{center}
+      \begin{itemize}\footnotesize
+        \item Masked MAE over observed targets, all 12 horizons; Adam (AdamW for fine-tuning) with early stopping on validation MAE.
+        \item $W_g, \vec{b}_g$ start at zero, so training starts at the zero-shot forecast.
+        \item Encoders run once over every window; their forecasts and embeddings are cached, so each adapter trains on the cache (894 s on a T4 GPU against 14,128 s for GWN).
+        \item 69 training runs, about 44 GPU-hours on Kaggle and Modal T4 GPUs.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{block}{Evaluation}
+        \footnotesize
+        Gap closure against GWN
+        \[ G = \frac{E_{\text{zs}} - E_{\text{ad}}}{E_{\text{zs}} - E_{\text{st}}} \]
+        $G = 0$ adds nothing, $G = 1$ matches GWN.
+        \begin{itemize}\footnotesize
+          \item 95\% paired day-bootstrap intervals over test days.
+          \item Seed 651, core METR-LA adapters also at seeds 652 and 653.
+          \item Training fractions 100\%, 25\%, 5\% (82.3, 20.6, 4.1 days).
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------
+% Slide 5: Results & Comparison with Other Techniques
+% ---------------------------------------------------------------
+\begin{frame}{5. Results and Comparison}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \includegraphics[height=0.33\textheight,trim=258bp 0 0 0,clip]{../reports/final/figures/rq12_gap_horizon_pop.pdf}\\[-0.1em]
+      {\scriptsize Zero-shot gap to GWN by population, 60 min, 95\% intervals.}\\[0.3em]
+      \includegraphics[height=0.36\textheight,trim=0 0 187bp 0,clip]{../reports/final/figures/rq12_calendar_turn.pdf}\\[-0.1em]
+      {\scriptsize Gap closure $G$ on METR-LA, $P_{\text{all}}$ (blue) and $P_{\text{onset}}$ (red).}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{center}\footnotesize
+        \setlength{\tabcolsep}{3.5pt}
+        \begin{tabular}{@{}lrrr@{}}
+          \toprule
+          METR-LA, 60 min & $P_{\text{all}}$ & $P_{\text{onset}}$ & $G$ \\
+          \midrule
+          Zero-shot Chronos-Bolt & 5.93 & 22.40 & -- \\
+          MLP adapter & 5.41 & 22.60 & 0.22 \\
+          Road GAT adapter & 5.36 & 22.10 & 0.25 \\
+          \textbf{Calendar MLP} & \textbf{3.91} & \textbf{15.26} & \textbf{0.86} \\
+          Calendar road GAT & 4.22 & 15.78 & 0.73 \\
+          PatchTST (scratch) & 4.98 & 22.97 & -- \\
+          Full fine-tuning & 4.98 & 22.80 & -- \\
+          GWN, 100\% & 3.59 & 13.92 & -- \\
+          \bottomrule
+        \end{tabular}
+      \end{center}
+      \begin{itemize}\footnotesize
+        \item The zero-shot gap is largest at onsets (8.48 mph against 0.13 on steady windows), on both networks.
+        \item We predicted road GAT would close half the gap; it closed 0.25, and the MLP already closed 0.22 (all three seeds).
+        \item The weekly profile closes 0.86 (METR-LA) and 0.92 (PeMS-Bay); a graph on top lowers accuracy.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------
+% Slide 6: Ablations & Critical Analysis / Discussion
+% ---------------------------------------------------------------
+\begin{frame}{6. Ablations}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      \begin{center}\footnotesize
+        \setlength{\tabcolsep}{3.5pt}
+        \begin{tabular}{@{}ll@{}}
+          \toprule
+          Ablation (METR-LA, 60 min, seed 651) & Result \\
+          \midrule
+          Calendar, time of day only & $G = 0.29$ \\
+          Calendar, weekly average only & $G = 0.84$ \\
+          Road graph added to calendar MLP & 4.22 against 3.91 mph \\
+          GATv2, 2-hop, 3-hop, two layers & Onsets not improved \\
+          Full attention, learned top-10 graph & Onsets $-0.49$, $-1.21$ mph \\
+          One-day lookback ($L = 288$) & $G = 0.41$ to $0.47$ \\
+          GWN without time of day & $+0.06$ mph \\
+          Chronos-2 with calendar covariates & $G = -0.10$ \\
+          Fixed 12-weight blend & Onset $G = 1.02$ \\
+          \bottomrule
+        \end{tabular}
+      \end{center}
+      \begin{itemize}\footnotesize
+        \item Attention stays near uniform (normalized entropy 0.985), so the GAT averages its neighbors.
+        \item The weekly average carries the gain, and GWN learns it in its weights.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.41\textwidth}
+      \centering
+      \includegraphics[width=0.8\columnwidth]{../reports/final/figures/rq34_learning_curves.pdf}\\[-0.2em]
+      {\scriptsize 60-minute METR-LA MAE across training fractions.}
+      \begin{itemize}\footnotesize
+        \item We predicted the adapter would beat GWN at 5\% data; GWN won (4.31 against 5.42 mph).
+        \item Secondary runs use one seed, and the weekly profile needs a week of data.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------
+% References Slide
+% ---------------------------------------------------------------
+\shownumfalse
+\begin{frame}{References}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \begin{itemize}\scriptsize
+        \item Ansari et al.\ (2024). \emph{Chronos: Learning the language of time series.} arXiv:2403.07815.
+        \item Ansari et al.\ (2025). \emph{Chronos-2: From univariate to universal forecasting.} arXiv:2510.15821.
+        \item Brody, Alon, \& Yahav (2022). \emph{How attentive are graph attention networks?} arXiv:2105.14491.
+        \item Chen, Wang, \& Xu (2023). \emph{GATGPT: Pre-trained LLM with GAT for spatiotemporal imputation.} arXiv:2311.14332.
+        \item Cheng et al.\ (2026). \emph{CoRA: Boosting time series foundation models via correlation-aware adapter.} arXiv:2603.21828.
+        \item Cini \& Marisca (2022). \emph{Torch Spatiotemporal.} GitHub.
+        \item Das et al.\ (2024). \emph{A decoder-only foundation model for time-series forecasting (TimesFM).} arXiv:2310.10688.
+        \item Kingma \& Ba (2017). \emph{Adam: A method for stochastic optimization.} arXiv:1412.6980.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{itemize}\scriptsize
+        \item Li et al.\ (2018). \emph{Diffusion convolutional recurrent neural network (DCRNN).} arXiv:1707.01926.
+        \item Li, Zhao, \& Wang (2026). \emph{Zero-shot traffic flow prediction with foundation models.} Scientific Reports, 16(1).
+        \item Liu et al.\ (2024). \emph{ST-LLM: Spatial-temporal large language model for traffic prediction.} arXiv:2401.10134.
+        \item Natter et al.\ (2026). \emph{GAS-PFN: Graph-aware spatiotemporal prior-data fitted networks.} arXiv:2610.37598.
+        \item Nie et al.\ (2023). \emph{A time series is worth 64 words (PatchTST).} arXiv:2211.14730.
+        \item Veli\v{c}kovi\'{c} et al.\ (2018). \emph{Graph attention networks.} arXiv:1710.10903.
+        \item Wu et al.\ (2019). \emph{Graph WaveNet for deep spatial-temporal graph modeling.} arXiv:1906.00121.
+        \item Yanes-Pulido \& Rodrigues (2026). \emph{Time series foundation models as strong baselines in transportation.} arXiv:2602.24238.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\end{document}

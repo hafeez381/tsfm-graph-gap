@@ -1,0 +1,79 @@
+% Adapted from DLSTG_Primer_adapter.tex to the Highway presentation palette and report notation.
+\begin{tikzpicture}[
+  font=\scriptsize,
+  >={Stealth[length=2mm]},
+  scale=0.84,
+  every node/.style={transform shape},
+  arr/.style={->, thick, draw=asphalt!80},
+  ln/.style={thick, draw=asphalt!80},
+  blk/.style={draw=#1, fill=#1!12, thick, rounded corners=2.5pt, align=center, minimum height=0.82cm, minimum width=1.15cm, inner sep=3pt},
+  cyl/.style={cylinder, shape border rotate=90, aspect=0.25, draw=slate, fill=slate!12, thick, align=center, minimum height=0.82cm, minimum width=1.0cm, inner sep=2pt},
+  enc/.style={trapezium, trapezium angle=72, shape border rotate=270, draw=roadblue, fill=roadblue!12, thick, dashed, align=center, minimum height=1.1cm, minimum width=0.95cm, inner sep=2pt},
+  lbl/.style={font=\scriptsize, text=asphalt!85, align=center},
+  sum/.style={circle, draw=asphalt!85, thick, fill=white, inner sep=0pt, minimum size=4.2mm,
+    path picture={\draw[asphalt!85, thick] (path picture bounding box.north) -- (path picture bounding box.south)
+      (path picture bounding box.west) -- (path picture bounding box.east);}},
+  odot/.style={circle, draw=asphalt!85, thick, fill=white, inner sep=0pt, minimum size=4.2mm,
+    path picture={\fill[asphalt!85] (path picture bounding box.center) circle (0.75pt);}},
+  grp/.style={draw=#1, thick, dashed, rounded corners=4pt, inner sep=5pt},
+  loss/.style={->, thick, dashed, draw=jamred},
+]
+% Input & frozen encoder
+\node[align=center] (x) at (0,0) {$\vec{x}_1,\dots,\vec{x}_N$\\{\tiny $N \times L$}};
+\node[enc] (tsfm) at (2.15,0) {Frozen\\TSFM};
+\draw[arr] (x) -- (tsfm);
+\node[cyl] (cache) at (4.15,0) {Cache};
+\draw[arr] (tsfm.east) -- (cache.west);
+\path (tsfm.center) ++(0,1.0) coordinate (tt) ++(0,-1.0) coordinate (tb);
+\begin{scope}[on background layer]
+  \node[grp=roadblue!75, fit=(tsfm)(cache)(tt)(tb), inner sep=5pt,
+    label={[lbl, text=roadblue!90!black]above:Computed once, no gradients}] (g1) {};
+\end{scope}
+
+% Bus split
+\coordinate (bus) at ($(g1.east)+(0.32,0)$);
+\draw[ln] (cache.east) -- (bus);
+
+% Trained adapter path
+\node[blk=siggreen] (wp) at (6.75,1.25) {Projection\\$W_p, \vec{b}_p$};
+\node[blk=siggreen, minimum width=1.65cm] (gat) at (9.55,1.25) {4-Head GAT\\over $\mathcal{N}(i) \cup \{i\}$};
+\node[blk=siggreen] (wg) at (12.15,1.25) {Head\\$W_g, \vec{b}_g$};
+
+\draw[ln] (bus) -- (bus |- wp);
+\draw[arr] (bus |- wp) -- node[lbl, above, pos=0] {$\vec{h}_i$\\[-2pt]{\tiny $N \times 512$}} (wp.west);
+\draw[arr] (wp) -- node[lbl, above] {$\vec{z}_i$} node[lbl, below] {\tiny $N \times 64$} (gat);
+\draw[arr] (gat) -- node[lbl, above] {$\vec{u}_i$} node[lbl, below] {\tiny $N \times 64$} (wg);
+
+% Optional calendar input into projection
+\node[blk=amber, minimum width=1.85cm, minimum height=0.72cm] (cal) at (6.75,2.85) {Calendar $\vec{c}_i$\\{\tiny ToD + weekly HA ($W_c$)}};
+\draw[arr, draw=amber, dashed] (cal.south) -- node[lbl, right, text=amber] {\tiny Optional} (wp.north);
+
+% Graph / topology mask variants into GAT
+\node[blk=slate, minimum width=2.25cm, minimum height=0.72cm] (A) at (9.55,2.85) {Topology mask\\{\tiny Road / $\{i\}$ MLP / Full / Learned}};
+\draw[arr, draw=slate] (A.south) -- (gat.north);
+
+% Scale & residual sum
+\node[odot] (mul) at (13.85,-0.15) {};
+\draw[arr] (wg.east) -- node[lbl, above] {\tiny $N \times 12$} (13.85,1.25) -- (mul.north);
+\draw[arr] (bus) |- node[lbl, pos=0.74, below] {Scale $s_i$} (mul.west);
+
+\node[sum] (plus) at (13.85,-1.35) {};
+\draw[ln] (bus) -- (bus |- plus);
+\draw[arr] (bus |- plus) -- node[lbl, above, pos=0.48] {Zero-shot forecast $\hat{\vec{y}}^{(0)}_i$} node[lbl, below, pos=0.48] {\tiny $N \times 12$} (plus.west);
+\draw[arr] (mul.south) -- node[lbl, right] {Correction} (plus.north);
+
+\node[blk=asphalt, minimum width=1.0cm] (y) at (15.55,-1.35) {$\hat{\vec{y}}_i$\\{\tiny $N \times 12$}};
+\draw[arr] (plus.east) -- (y.west);
+
+% Loss & backward arrow
+\node[blk=jamred, minimum width=1.15cm] (L) at (15.55,1.25) {Masked\\MAE};
+\node (yt) at (15.55,2.55) {Target $\vec{y}_i$};
+\draw[loss] (y.north) -- (L.south);
+\draw[loss] (yt.south) -- (L.north);
+
+\begin{scope}[on background layer]
+  \node[grp=siggreen!85, fit=(wp)(gat)(wg), inner sep=5pt,
+    label={[lbl, text=siggreen!85!black]below:Trained adapter (37,836 plain / 40,140 calendar; $W_g, \vec{b}_g$ start at 0)}] (g2) {};
+\end{scope}
+\draw[loss] (L.west) -- node[lbl, above, pos=0.25, text=jamred] {\tiny Gradients} (wg.east |- L.west);
+\end{tikzpicture}
