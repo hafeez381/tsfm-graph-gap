@@ -1,0 +1,29 @@
+% From the project primer figures.
+\begin{tikzpicture}[primerfig, font=\footnotesize, >={Stealth[length=2.2mm]}]
+% road graph
+\node[font=\footnotesize\bfseries, anchor=west] at (-0.6,2.3) {(a) Neighborhood of sensor $i$};
+\tikzset{nd/.style={circle, draw=#1, fill=#1!14, thick, minimum size=7mm, inner sep=0pt}}
+\node[nd=cblue] (i) at (2.0,0) {$i$};
+\node[nd=cteal] (j) at (0,1.2) {$j$};
+\node[nd=cteal] (k) at (0,-1.2) {$k$};
+\node[nd=cgray] (l) at (3.9,1.2) {$l$};
+\draw[arr, line width=0.6pt] (j) -- node[lbl, above right=-1pt] {0.245} (i);
+\draw[arr, line width=2.0pt] (k) -- node[lbl, below right=-1pt] {0.665} (i);
+
+\draw[arr, line width=0.4pt] (i) to[out=-30, in=30, looseness=6] node[lbl, right] {0.090} (i);
+\node[lbl, align=left, anchor=west] at (2.7,-0.9) {$l$ has no road edge\\with $i$: masked out};
+% layer
+\node[font=\footnotesize\bfseries, anchor=west] at (5.4,2.3) {(b) One GAT head};
+\node (u) at (6.0,0) {$\vec z_i, \vec z_j, \vec z_k$};
+\node[blk=cgreen] (W) at (7.9,0) {$W$};
+\draw[arr] (u) -- (W);
+\node[blk=cgreen] (a) at (9.9,1.0) {$\vec a^\top[\vec v_i\Vert\vec v_j]$\\LeakyReLU};
+\node[blk=cpurple] (sm) at (12.3,1.0) {Softmax over\\$\mathcal N(i)\cup\{i\}$};
+\node[blk=cblue] (agg) at (12.3,-1.0) {$\sum_j \alpha_{ij}\vec v_j$\\Then ELU};
+\node (out) at (14.4,-1.0) {$\vec u_i$};
+\draw[arr] (W.east) -- ++(0.3,0) |- node[lbl, pos=0.75, above] {$\vec v$} (a.west);
+\draw[arr] (a) -- node[lbl, above] {$e_{ij}$} (sm);
+\draw[arr] (sm) -- node[lbl, right] {$\alpha_{ij}$} (agg);
+\draw[arr] (W.east) -- ++(0.3,0) |- node[lbl, pos=0.75, below] {$\vec v_j = W\vec z_j$} (agg.west);
+\draw[arr] (agg) -- (out);
+\end{tikzpicture}
