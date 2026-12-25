@@ -173,25 +173,28 @@
 % ---------------------------------------------------------------
 \begin{frame}{3. Architecture and Methodology}
   \begin{center}
-    \resizebox{0.86\textwidth}{!}{\input{figures/adapter_arch}}
+    \resizebox{0.80\textwidth}{!}{\input{figures/adapter_arch}}
   \end{center}
   \vspace{-0.7em}
   \begin{columns}[T]
-    \begin{column}{0.60\textwidth}
+    \begin{column}{0.51\textwidth}
       \footnotesize
-      \renewcommand{\arraystretch}{1.5}\setlength{\tabcolsep}{3pt}
-      \begin{tabular}{@{}l>{$\displaystyle}l<{$}@{}}
+      \renewcommand{\arraystretch}{1.55}\setlength{\tabcolsep}{2pt}
+      \begin{tabular}{@{}l>{$}l<{$}@{}}
         \hd{1. Project} & \vec{z}_i = W_p\vec{h}_i + \vec{b}_p \;(+\, W_c\vec{c}_i) \\
-        \hd{2. Weigh} & \alpha_{ij}^{k} = \operatorname{softmax}_{j}\operatorname{LeakyReLU}\big(\vec{a}_1^{\,k\top}W^k\vec{z}_i + \vec{a}_2^{\,k\top}W^k\vec{z}_j\big) \\
-        \hd{3. Mix} & \vec{u}_i = \big\Vert_{k=1}^{4} \operatorname{ELU}\big(\textstyle\sum_{j} \alpha_{ij}^{k} W^k \vec{z}_j\big), \quad j \in \mathcal{N}(i) \cup \{i\} \\
-        \hd{4. Correct} & \hat{\vec{y}}_i = \hat{\vec{y}}^{(0)}_i + s_i\big(W_g\vec{u}_i + \vec{b}_g\big) \\
-      \end{tabular}\\[0.3em]
-      {\scriptsize $\alpha_{ij}^{k}$: weight of sensor $j$ for sensor $i$ in head $k$. $s_i$: mean speed in the last hour, at least 1 mph.}
+        \hd{2. Score} & e_{ij}^{k} = \operatorname{LeakyReLU}\big(\vec{a}_1^{\,k\top}W^k\vec{z}_i + \vec{a}_2^{\,k\top}W^k\vec{z}_j\big) \\
+        & \alpha_{ij}^{k} = \exp(e_{ij}^{k}) \,\big/ \textstyle\sum_{l \in \mathcal{N}(i) \cup \{i\}} \exp(e_{il}^{k}) \\
+        \hd{3. Mix} & \vec{u}_i = \big\Vert_{k=1}^{4} \operatorname{ELU}\big(\textstyle\sum_{j \in \mathcal{N}(i) \cup \{i\}} \alpha_{ij}^{k} W^k \vec{z}_j\big) \\
+        \hd{4. Correct} & \hat{\vec{y}}_i = \hat{\vec{y}}^{(0)}_i + s_i\big(W_g\vec{u}_i + \vec{b}_g\big), \;\; s_i = \max(\bar{x}_i, 1) \\
+        & \text{$\bar{x}_i$ is the mean speed of the last hour, in mph} \\
+      \end{tabular}
     \end{column}
-    \begin{column}{0.38\textwidth}
-      \footnotesize\hd{What we change}\\[0.2em]
-      \textbf{Sensors read:} itself (MLP), its road neighbors $\mathcal{N}(i)$ (GAT), all sensors, or 10 learned ones. The first three have the same 37,836 parameters.\\[0.35em]
-      \textbf{Calendar input $\vec{c}_i$:} the sensor's usual speed at the target times, compared with the zero-shot forecast, and the time of day.
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      \hd{Calendar input} $\vec{c}_i = \big(r_{i,\tau},\, \sin\theta_\tau,\, \cos\theta_\tau\big)_{\tau = 1}^{12} \in \mathbb{R}^{36}$\\[0.35em]
+      \textbf{Weekly profile} $\hat{y}^{\text{HA}}_{i,\tau}$: mean training speed of sensor $i$ in the week slot of target step $\tau$ ($7 \times 288 = 2{,}016$ slots), compared with the zero-shot forecast:
+      \[ r_{i,\tau} = \big(\hat{y}^{\text{HA}}_{i,\tau} - \hat{y}^{(0)}_{i,\tau}\big) / s_i \]
+      \textbf{Time of day:} step $d_\tau \in \{0, \dots, 287\}$ of the day becomes the angle $\theta_\tau = 2\pi d_\tau / 288$. So 06:00 is step 72, or $90^\circ$.
     \end{column}
   \end{columns}
 \end{frame}
@@ -199,15 +202,15 @@
 % ---------------------------------------------------------------
 \begin{frame}{4. Experimental Setup}
   \begin{center}\footnotesize
-    \setlength{\tabcolsep}{5pt}
-    \begin{tabular}{@{}lrllrll@{}}
+    \setlength{\tabcolsep}{2.7pt}
+    \begin{tabular}{@{}lrllrrlll@{}}
       \toprule
-      Model & Trained parameters & Loss & Optimizer & Learning rate & Batch & Longest training \\
+      Model & Parameters & Loss & Optimizer & Learning rate & Weight decay & Batch & Longest & Patience \\
       \midrule
-      Adapters (with calendar) & 37{,}836 (40{,}140) & MAE & Adam & $10^{-3}$ & 32 windows & 20{,}000 steps \\
-      PatchTST, from scratch & 101{,}836 & MAE & Adam & $10^{-3}$ & 32 windows & 20{,}000 steps \\
-      Graph WaveNet, from scratch & 301{,}208 & MAE & Adam & $10^{-3}$ & 64 windows & 100 epochs \\
-      Chronos-Bolt, fully fine-tuned & 47.7 million & Quantile & AdamW & $10^{-5}$ & 256 series & 20{,}000 steps \\
+      Adapters (calendar) & 37{,}836 (40{,}140) & MAE & Adam & $10^{-3}$ & 0 & 32 windows & 20{,}000 steps & 10 \\
+      PatchTST & 101{,}836 & MAE & Adam & $10^{-3}$ & 0 & 32 windows & 20{,}000 steps & 10 \\
+      Graph WaveNet & 301{,}208 & MAE & Adam & $10^{-3}$ & $10^{-4}$ & 64 windows & 100 epochs & 20 \\
+      Fine-tuned Chronos-Bolt & 47.7 million & Quantile & AdamW & $10^{-5}$ & $10^{-2}$ & 256 series & 20{,}000 steps & 5 \\
       \bottomrule
     \end{tabular}
   \end{center}
@@ -218,9 +221,9 @@
       \[ \mathcal{L} = \frac{\sum_{i,\tau} m_{i,\tau}\,\lvert \hat{y}_{i,\tau} - y_{i,\tau} \rvert}{\sum_{i,\tau} m_{i,\tau}} \]
       \hd{Training}
       \begin{itemize}\footnotesize
-        \item The encoder runs once and its outputs are stored, so only the adapter trains.
-        \item $W_g, \vec{b}_g$ start at zero: training starts from the zero-shot forecast.
-        \item Early stopping on validation MAE.
+        \item The encoder runs once. Only the adapter trains.
+        \item $W_g, \vec{b}_g$ start at 0, so training starts at the zero-shot forecast.
+        \item Stop after \emph{patience} validation checks without a better MAE. Keep the best checkpoint.
         \item 62 training runs, about 44 T4 GPU-hours in total.
       \end{itemize}
     \end{column}
@@ -229,7 +232,8 @@
       \footnotesize
       \begin{tabular}{@{}l@{\hspace{0.6em}}>{\raggedright\arraybackslash}p{0.88\columnwidth}@{}}
         \hd{Q1} & Three zero-shot TSFMs (Chronos-Bolt, TimesFM 2.5, Chronos-2) against Graph WaveNet \\[0.25em]
-        \hd{Q2} & The same adapter with different neighbors, with and without the calendar input. Also other attention layers and a one-day lookback \\[0.25em]
+        \hd{Q2} & One adapter that reads different sensors:
+          \textbf{MLP} itself, \textbf{GAT} its road neighbors $\mathcal{N}(i)$, \textbf{full attention} all sensors, \textbf{learned graph} 10 learned ones. MLP and GAT also with the calendar input. The first three have equal size \\[0.25em]
         \hd{Q3} & Training on the latest 100\%, 25\% and 5\% of the data (82, 21 and 4 days) \\[0.25em]
         \hd{Q4} & Up to half of the sensors or road edges removed at test time \\
       \end{tabular}\\[0.4em]
@@ -432,17 +436,16 @@
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Appendix A5. Calendar Input and Fixed Blend}
+\begin{frame}{Appendix A5. Reading the Calendar Input, and the Fixed Blend}
   \footnotesize
   \begin{columns}[T]
     \begin{column}{0.52\textwidth}
-      \hd{Weekly profile.} $\hat{y}^{\text{HA}}_{i,t+\tau}$ is the mean training speed of sensor $i$ in that five-minute slot of the week (2,016 slots).
-      \[ r_{i,\tau} = \frac{\hat{y}^{\text{HA}}_{i,t+\tau} - \hat{y}^{(0)}_{i,t+\tau}}{s_i} \]
-      $\vec{c}_i \in \mathbb{R}^{36}$ holds the 12 values $r_{i,\tau}$ and the sine and cosine of the time of day of the 12 targets.\\[0.5em]
+      \hd{How to read $r_{i,\tau}$} (defined on slide 3). It is negative when the sensor is usually slower than the zero-shot forecast, as before a rush hour. If the correction equals $r_{i,\tau}$, the forecast becomes the weekly profile. If it is 0, the zero-shot forecast stays.\\[0.5em]
       \hd{Example.} Zero-shot 58 mph, usual speed 36, scale 55:
       \[ r = (36 - 58)/55 = -0.40. \]
       Applying 75\% of it gives $58 - 0.30 \times 55 = 41.5$ mph.\\[0.5em]
-      \hd{No leakage.} The profile uses training days only, and the time of day of a future step is known.
+      \hd{No leakage.} The profile uses training days only, and the time of day of a future step is known.\\[0.5em]
+      \hd{Why an angle.} 23:55 and 00:00 are neighbors in time, but steps 287 and 0 are far apart as numbers. On a circle they are next to each other.
     \end{column}
     \begin{column}{0.45\textwidth}
       \hd{Fixed blend}, the same share in every window:
