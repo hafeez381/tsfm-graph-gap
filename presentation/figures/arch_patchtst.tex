@@ -1,0 +1,17 @@
+% From the project primer figures.
+\begin{tikzpicture}[primerfig, font=\footnotesize, >={Stealth[length=2.2mm]}]
+% ---------- PatchTST ----------
+\node (xa) at (0,0) {$\vec x_i$};
+\foreach \p/\c in {0/cblue,1/cteal,2/cpurple} \foreach \k in {0,1,2,3}
+  \node[tok, fill=\c!30] (a\p\k) at (0.9+\p*1.25+\k*0.27,0) {};
+\foreach \p in {0,1,2} \draw[decorate, decoration={brace, amplitude=3pt, mirror}] (a\p0.south west) -- node[lbl, below=2pt] {Patch} (a\p3.south east);
+\draw[arr] (xa) -- (a00.west);
+\node[blk=cblue] (pa) at (5.6,0) {Linear\\+ position};
+\draw[arr] (a23.east) -- (pa);
+\node[enc=cblue, minimum height=1.4cm] (ea) at (8.2,0) {Transformer\\encoder};
+\draw[arr] (pa) -- node[lbl, above] {$n\times d$} (ea);
+\node[blk=corange] (ha) at (10.4,0) {Flatten +\\linear head};
+\draw[arr] (ea) -- (ha);
+\node (ya) at (12.3,0) {$\hat{\vec y}_i\in\mathbb R^{H}$};
+\draw[arr] (ha) -- (ya);
+\end{tikzpicture}

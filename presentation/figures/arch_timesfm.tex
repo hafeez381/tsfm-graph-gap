@@ -1,0 +1,16 @@
+% From the project primer figures.
+\begin{tikzpicture}[primerfig, font=\footnotesize, >={Stealth[length=2.2mm]}]
+\node (xb) at (0,0) {$\vec x_i$};
+\foreach \p/\c in {0/cblue,1/cteal,2/cpurple} \foreach \k in {0,1,2,3}
+  \node[tok, fill=\c!30] (b\p\k) at (0.9+\p*1.25+\k*0.27,0) {};
+\foreach \p in {0,1,2} \draw[decorate, decoration={brace, amplitude=3pt, mirror}] (b\p0.south west) -- node[lbl, below=2pt] {32 steps} (b\p3.south east);
+\draw[arr] (xb) -- (b00.west);
+\node[blk=cblue] (pb) at (5.6,0) {Residual\\MLP};
+\draw[arr] (b23.east) -- (pb);
+\node[dec=cblue, minimum height=1.4cm] (eb) at (7.9,0) {Decoder\\(causal)};
+\draw[arr] (pb) -- (eb);
+\node[blk=corange] (hb) at (10.4,0) {Output\\patch};
+\draw[arr] (eb) -- node[lbl, above] {Per token} (hb);
+\node (yb) at (12.3,0) {128 steps};
+\draw[arr] (hb) -- (yb);
+\end{tikzpicture}

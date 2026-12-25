@@ -1,0 +1,36 @@
+% From the project primer figures.
+\begin{tikzpicture}[primerfig, font=\footnotesize, >={Stealth[length=2.2mm]}]
+\node (X) at (0,0) {$X$};
+\node[lbl, below=0mm of X] {$N\times L$};
+\node[blk=cblue] (lin) at (1.4,0) {Linear};
+\draw[arr] (X) -- (lin);
+% one spatial-temporal layer
+\node[blk=cblue] (ta) at (3.6,0.75) {TCN-a\\$\tanh$};
+\node[blk=cblue] (tb) at (3.6,-0.75) {TCN-b\\$\sigma$};
+\node[odot] (g) at (5.0,0) {};
+\node[blk=cteal, minimum width=1.4cm] (gcn) at (6.5,0) {GCN};
+\node[sum] (res) at (8.0,0) {};
+\coordinate (in) at (2.4,0);
+\draw[ln] (lin) -- (in);
+\draw[arr] (in) |- (ta); \draw[arr] (in) |- (tb);
+\draw[arr] (ta) -| (g); \draw[arr] (tb) -| (g);
+\draw[arr] (g) -- (gcn); \draw[arr] (gcn) -- (res);
+\draw[arr] (in) -- ++(0,-1.55) -| node[lbl, pos=0.75, above] {Residual} (res);
+\begin{scope}[on background layer]
+\node[grp=cblue, fit=(ta)(tb)(gcn)(res), inner sep=8pt, label={[lbl]above:Spatial-temporal layer, stacked $K$ times}] (layer) {};
+\end{scope}
+\node[lbl, left=0.5mm of g] {Gate};
+% graph inputs
+\node[blk=cpurple, align=center] (P) at (6.5,2.75) {$P_f, P_b$ from $A$\\$\tilde A_{\text{adp}} = \mathrm{SoftMax}(\mathrm{ReLU}(E_1E_2^\top))$};
+\draw[arr] (P) -- (gcn);
+% skip and output
+\node[sum] (skip) at (9.6,-2.4) {};
+\coordinate (sk) at (5.72,0); \fill[black!70] (sk) circle (1.2pt);
+\draw[arr] (sk) -- (sk |- skip) -- node[lbl, below, pos=0.4] {Skip from each layer} (skip.west);
+\draw[arr] (res) -- ++(1.0,0) node[lbl, right] {Next layer};
+\node[blk=corange] (out) at (11.6,-2.4) {ReLU, linear,\\ReLU, linear};
+\draw[arr] (skip) -- (out);
+\node (Y) at (13.5,-2.4) {$\hat Y$};
+\node[lbl, below=0mm of Y] {$N\times H$};
+\draw[arr] (out) -- (Y);
+\end{tikzpicture}

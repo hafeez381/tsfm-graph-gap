@@ -45,11 +45,11 @@
 \draw[arr] (gat) -- node[lbl, above] {$\vec{u}_i$} node[lbl, below] {\tiny $N \times 64$} (wg);
 
 % Optional calendar input into projection
-\node[blk=amber, minimum width=1.85cm, minimum height=0.72cm] (cal) at (6.75,2.85) {Calendar $\vec{c}_i$\\{\tiny ToD + weekly HA ($W_c$)}};
+\node[blk=amber, minimum width=1.85cm, minimum height=0.72cm] (cal) at (6.75,2.85) {Calendar $\vec{c}_i$\\{\tiny Usual speed, time of day}};
 \draw[arr, draw=amber, dashed] (cal.south) -- node[lbl, right, text=amber] {\tiny Optional} (wp.north);
 
 % Graph / topology mask variants into GAT
-\node[blk=slate, minimum width=2.25cm, minimum height=0.72cm] (A) at (9.55,2.85) {Topology mask\\{\tiny Road / $\{i\}$ MLP / Full / Learned}};
+\node[blk=slate, minimum width=2.25cm, minimum height=0.72cm] (A) at (9.55,2.85) {Sensors it may read\\{\tiny Itself, road, all or learned}};
 \draw[arr, draw=slate] (A.south) -- (gat.north);
 
 % Scale & residual sum

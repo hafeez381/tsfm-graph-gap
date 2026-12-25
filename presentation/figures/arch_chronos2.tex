@@ -1,0 +1,23 @@
+% From the project primer figures.
+\begin{tikzpicture}[primerfig, font=\footnotesize, >={Stealth[length=2.2mm]}]
+% token grid: rows = series (sensors), columns = patches
+\foreach \r/\c in {0/cblue,1/cteal,2/cpurple,3/corange} \foreach \k in {0,...,4}
+  \node[cell, minimum width=6mm, minimum height=5mm, fill=\c!22] (g\r\k) at (\k*0.8,-\r*0.75) {};
+\foreach \r/\n in {0/1,1/2,2/3,3/N} \node[lbl, anchor=east] at (-0.45,-\r*0.75) {Sensor $\n$};
+\foreach \k in {0,...,4} \node[lbl] at (\k*0.8,-2.8) {$p_{\k}$};
+\node[lbl] at (1.6,-3.2) {Patch index};
+% time attention along row 1
+\draw[cblue!80!black, thick, <->] (g00.north) to[bend left=30] node[lbl, above, text=cblue!70!black] {Time attention, one sensor} (g04.north);
+% group attention down column 3
+\draw[cpink, thick, <->] (g04.east) to[bend left=40] node[lbl, right, text=cpink, align=left] {Group attention,\\Same patch index} (g34.east);
+% block stack
+\node[frz, minimum width=2.6cm] (ta) at (8.6,0.3) {Time attention};
+\node[frz, minimum width=2.6cm, draw=cpink] (ga) at (8.6,-0.75) {Group attention};
+\node[frz, minimum width=2.6cm] (ff) at (8.6,-1.8) {Feed-forward};
+\draw[arr] (ta) -- (ga); \draw[arr] (ga) -- (ff);
+\begin{scope}[on background layer]
+\node[grp=cgray, fit=(ta)(ga)(ff), inner sep=5pt, label={[lbl]right:$\times n$ blocks}] {};
+\end{scope}
+\node[blk=corange] (q) at (8.6,-3.25) {21 quantiles, several\\Future patches};
+\draw[arr] (ff) -- (q);
+\end{tikzpicture}

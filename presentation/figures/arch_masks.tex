@@ -1,0 +1,15 @@
+% From the project primer figures.
+\begin{tikzpicture}[primerfig, font=\footnotesize]
+% sparse road graph: in-neighbours of i (row = receiving sensor i, column = sending sensor j)
+\def\road{{{1,1,0,0,0},{1,1,1,0,0},{0,1,1,1,1},{0,0,1,1,1},{0,0,1,1,1}}}
+\foreach \m/\t/\x in {0/MLP adapter: $\{i\}$/0, 1/GAT adapter: $\mathcal N(i)\cup\{i\}$/4.2, 2/Full attention: all $N$/8.4} {
+  \node[font=\footnotesize\bfseries] at (\x+1.15,3.05) {\t};
+  \foreach \r in {0,...,4} \foreach \c in {0,...,4} {
+    \pgfmathsetmacro{\on}{\m==0 ? (\r==\c) : (\m==2 ? 1 : \road[\r][\c])}
+    \ifdim\on pt>0.5pt \node[cell, fill=cpurple!45] at (\x+\c*0.46,2.3-\r*0.46) {};
+    \else \node[cell, fill=white] at (\x+\c*0.46,2.3-\r*0.46) {}; \fi
+  }
+  \node[lbl] at (\x+0.92,-0.3) {Sending sensor $j$};
+  \node[lbl, rotate=90] at (\x-0.5,1.38) {Receiving $i$};
+}
+\end{tikzpicture}
