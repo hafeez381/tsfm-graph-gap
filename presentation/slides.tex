@@ -221,7 +221,7 @@
         \item The encoder runs once and its outputs are stored, so only the adapter trains.
         \item $W_g, \vec{b}_g$ start at zero: training starts from the zero-shot forecast.
         \item Early stopping on validation MAE.
-        \item 69 runs, about 44 hours on T4 GPUs.
+        \item 62 training runs, about 44 T4 GPU-hours in total.
       \end{itemize}
     \end{column}
     \begin{column}{0.54\textwidth}
@@ -233,7 +233,7 @@
         \hd{Q3} & Training on the latest 100\%, 25\% and 5\% of the data (82, 21 and 4 days) \\[0.25em]
         \hd{Q4} & Up to half of the sensors or road edges removed at test time \\
       \end{tabular}\\[0.4em]
-      Seed 651 for all runs. Five key METR-LA adapters also use seeds 652 and 653.
+      Every model uses seed 651. Five key METR-LA adapters also use seeds 652 and 653.
     \end{column}
   \end{columns}
 \end{frame}
@@ -640,6 +640,36 @@
       \end{itemize}
     \end{column}
   \end{columns}
+\end{frame}
+
+\begin{frame}{Appendix A13. All 62 Training Runs}
+  \scriptsize\centering
+  \begin{tabular}{@{}lllllr@{}}
+    \toprule
+    Models & Dataset & Lookback & Training data & Seeds & Runs \\
+    \midrule
+    Core adapters: MLP, GAT, full attention & METR-LA & 1 hour & 100\%, 25\%, 5\% & 651 & 9 \\
+    MLP and GAT, repeated & METR-LA & 1 hour & 100\% & 652, 653 & 4 \\
+    Calendar MLP and calendar GAT & METR-LA & 1 hour & 100\%, 25\%, 5\% & 651 & 6 \\
+    Calendar MLP and calendar GAT, repeated & METR-LA & 1 hour & 100\% & 652, 653 & 4 \\
+    Learned graph & METR-LA & 1 hour & 100\% & 651, 652, 653 & 3 \\
+    Calendar parts: time of day only, profile only & METR-LA & 1 hour & 100\% & 651 & 2 \\
+    Calendar learned graph & METR-LA & 1 hour & 100\% & 651 & 1 \\
+    GATv2, 2 hops, 3 hops, two layers & METR-LA & 1 hour & 100\% & 651 & 4 \\
+    MLP, GAT, full attention on TimesFM 2.5 & METR-LA & 1 hour & 100\% & 651 & 3 \\
+    MLP, GAT, full attention, one-day lookback & METR-LA & 1 day & 100\%, 25\%, 5\% & 651 & 9 \\
+    Graph WaveNet & METR-LA & 1 hour & 100\%, 25\%, 5\% & 651 & 3 \\
+    Graph WaveNet without time of day & METR-LA & 1 hour & 100\%, 25\% & 651 & 2 \\
+    PatchTST & METR-LA & 1 hour & 100\%, 25\%, 5\% & 651 & 3 \\
+    Full fine-tuning of Chronos-Bolt & METR-LA & 1 hour & 100\%, 25\%, 5\% & 651 & 3 \\
+    \midrule
+    MLP, GAT, full attention, calendar MLP, calendar GAT & PeMS-Bay & 1 hour & 100\% & 651 & 5 \\
+    Graph WaveNet & PeMS-Bay & 1 hour & 100\% & 651 & 1 \\
+    \midrule
+    Total: 56 on METR-LA, 6 on PeMS-Bay & & & & & 62 \\
+    \bottomrule
+  \end{tabular}\\[0.4em]
+  Seed 651 has 52 runs, seeds 652 and 653 have 5 each. Adapters use Chronos-Bolt unless TimesFM 2.5 is named.
 \end{frame}
 
 \end{document}
