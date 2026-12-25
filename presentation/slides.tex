@@ -183,9 +183,9 @@
       \begin{tabular}{@{}l>{$}l<{$}@{}}
         \hd{1. Project} & \vec{z}_i = W_p\vec{h}_i + \vec{b}_p \;(+\, W_c\vec{c}_i) \\
         \hd{2. Score} & e_{ij}^{k} = \operatorname{LeakyReLU}\big(\vec{a}_1^{\,k\top}W^k\vec{z}_i + \vec{a}_2^{\,k\top}W^k\vec{z}_j\big) \\
-        & \alpha_{ij}^{k} = \exp(e_{ij}^{k}) \,\big/ \textstyle\sum_{l \in \mathcal{N}(i) \cup \{i\}} \exp(e_{il}^{k}) \\
-        \hd{3. Mix} & \vec{u}_i = \big\Vert_{k=1}^{4} \operatorname{ELU}\big(\textstyle\sum_{j \in \mathcal{N}(i) \cup \{i\}} \alpha_{ij}^{k} W^k \vec{z}_j\big) \\
-        \hd{4. Correct} & \hat{\vec{y}}_i = \hat{\vec{y}}^{(0)}_i + s_i\big(W_g\vec{u}_i + \vec{b}_g\big), \;\; s_i = \max(\bar{x}_i, 1) \\
+        \hd{3. Normalize} & \alpha_{ij}^{k} = \exp(e_{ij}^{k}) \,\big/ \textstyle\sum_{l \in \mathcal{N}(i) \cup \{i\}} \exp(e_{il}^{k}) \\
+        \hd{4. Mix} & \vec{u}_i = \big\Vert_{k=1}^{4} \operatorname{ELU}\big(\textstyle\sum_{j \in \mathcal{N}(i) \cup \{i\}} \alpha_{ij}^{k} W^k \vec{z}_j\big) \\
+        \hd{5. Correct} & \hat{\vec{y}}_i = \hat{\vec{y}}^{(0)}_i + s_i\big(W_g\vec{u}_i + \vec{b}_g\big), \;\; s_i = \max(\bar{x}_i, 1) \\
         & \text{$\bar{x}_i$ is the mean speed of the last hour, in mph} \\
       \end{tabular}
     \end{column}
