@@ -189,7 +189,7 @@
         \end{tabular}
       \end{center}
       \begin{itemize}\footnotesize
-        \item Masked MAE over observed targets, all 12 horizons; Adam (AdamW for fine-tuning) with early stopping on validation MAE.
+        \item Masked MAE over all 12 horizons with Adam (fine-tuning: quantile loss, AdamW); early stopping on validation MAE.
         \item $W_g, \vec{b}_g$ start at zero, so training starts at the zero-shot forecast.
         \item Encoders run once over every window; their forecasts and embeddings are cached, so each adapter trains on the cache (894 s on a T4 GPU against 14,128 s for GWN).
         \item 69 training runs, about 44 GPU-hours on Kaggle and Modal T4 GPUs.
@@ -285,7 +285,7 @@
       {\scriptsize 60-minute METR-LA MAE across training fractions.}
       \begin{itemize}\footnotesize
         \item We predicted the adapter would beat GWN at 5\% data; GWN won (4.31 against 5.42 mph).
-        \item Secondary runs use one seed, and the weekly profile needs a week of data.
+        \item Secondary runs use one seed, and the weekly profile needs data that cover the week.
       \end{itemize}
     \end{column}
   \end{columns}
