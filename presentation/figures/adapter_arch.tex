@@ -19,7 +19,7 @@
   loss/.style={->, thick, dashed, draw=jamred},
 ]
 % Input & frozen encoder
-\node[align=center] (x) at (0,0) {$\vec{x}_1,\dots,\vec{x}_N$\\{\tiny $N \times L$}};
+\node[align=center] (x) at (0,0) {$\vec{x}_1,\dots,\vec{x}_N$\\{\tiny $N \times 12$}};
 \node[enc] (tsfm) at (2.15,0) {Frozen\\TSFM};
 \draw[arr] (x) -- (tsfm);
 \node[cyl] (cache) at (4.15,0) {Cache};
@@ -36,7 +36,7 @@
 
 % Trained adapter path
 \node[blk=siggreen] (wp) at (6.75,1.25) {Projection\\$W_p, \vec{b}_p$};
-\node[blk=siggreen, minimum width=1.65cm] (gat) at (9.55,1.25) {4-Head GAT\\over $\mathcal{N}(i) \cup \{i\}$};
+\node[blk=siggreen, minimum width=1.65cm] (gat) at (9.55,1.25) {4-Head GAT\\Over $\mathcal{N}(i) \cup \{i\}$};
 \node[blk=siggreen] (wg) at (12.15,1.25) {Head\\$W_g, \vec{b}_g$};
 
 \draw[ln] (bus) -- (bus |- wp);

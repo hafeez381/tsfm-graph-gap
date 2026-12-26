@@ -74,15 +74,15 @@ def data_figures():
 
 def result_figures():
     # tables/rq12_app_rq1_pop.tex
-    la = [(2.35, 2.01, 2.64), (8.48, 7.48, 9.35), (0.13, 0.09, 0.16)]
-    bay = [(1.71, 1.36, 2.03), (10.68, 9.85, 11.35), (0.21, 0.18, 0.23)]
-    fig, ax = plt.subplots(figsize=(2.05, 1.45), layout="constrained")
-    x = np.arange(3)
+    la = [(2.35, 2.01, 2.64), (8.48, 7.48, 9.35), (0.13, 0.09, 0.16), (3.20, 2.78, 3.57), (1.61, 1.34, 1.86)]
+    bay = [(1.71, 1.36, 2.03), (10.68, 9.85, 11.35), (0.21, 0.18, 0.23), (2.16, 1.71, 2.55), (1.24, 0.97, 1.48)]
+    fig, ax = plt.subplots(figsize=(2.8, 1.45), layout="constrained")
+    x = np.arange(5)
     bars(ax, x - .2, la, BLUE, .36, "METR-LA"); bars(ax, x + .2, bay, AMBER, .36, "PeMS-Bay")
     for xi, a, b in zip(x, la, bay):
         ax.text(xi - .24, a[2] + .25, f"{a[0]:.2f}", ha="center", fontsize=6)
         ax.text(xi + .24, b[2] + .25, f"{b[0]:.2f}", ha="center", fontsize=6)
-    ax.set(xticks=x, xticklabels=["All", "Onset", "Steady"], ylabel="Gap (mph)", ylim=(0, 15.5))
+    ax.set(xticks=x, xticklabels=["All", "Onset", "Steady", "Graph-hi", "Graph-lo"], ylabel="Gap (mph)", ylim=(0, 15.5))
     ax.legend(loc="upper center", ncol=2, fontsize=6.5, handlelength=0.9, columnspacing=0.8, borderpad=0)
     save(fig, "gap_by_population")
 
@@ -106,11 +106,13 @@ def result_figures():
     for y, c, mk, name, at in [([5.42, 5.34, 5.36], AMBER, "v", "GAT adapter", (2, 5.47)),
                                ([4.99, 4.98, 4.98], GRAY, "s", "Fine-tuning", (2, 4.72)),
                                ([5.93, 4.32, 3.91], GREEN, "D", "Calendar MLP", (0.15, 5.86)),
-                               ([4.31, 3.79, 3.59], BLUE, "o", "Graph WaveNet", (2, 3.27))]:
+                               ([4.31, 3.79, 3.59], BLUE, "o", "Graph WaveNet", (2, 3.3))]:
         ax.plot(x, y, color=c, lw=1.4, marker=mk, ms=3)
+        if mk == "D":                                           # 5%: training never improved on zero-shot
+            ax.plot(x[:1], y[:1], color=c, marker=mk, ms=4, mfc="white", zorder=3)
         ax.text(at[0] if at[0] < 1 else 2.1, at[1], name, ha="left" if at[0] < 1 else "right", fontsize=6.3, color=INK)
     ax.set(xticks=x, xticklabels=["5%", "25%", "100%"], xlabel="Training data", ylabel="MAE (mph)",
-           xlim=(-.15, 2.15), ylim=(3.1, 6.2))
+           xlim=(-.15, 2.15), ylim=(3.0, 6.3))
     save(fig, "learning_curves")
 
 

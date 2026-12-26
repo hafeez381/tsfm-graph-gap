@@ -6,8 +6,8 @@
 \foreach \k in {0,...,7} \node[tok, fill=cblue!25] (a\k) at (0.8+\k*0.26,0) {};
 \node[lbl, below=1mm of a3, xshift=1.3mm] {One token per value};
 \draw[arr] (xa) -- (a0.west);
-\node[enc=cblue, minimum height=1.2cm] (ea) at (4.6,0) {T5\\enc.};
-\node[dec=cblue, minimum height=1.2cm] (da) at (6.6,0) {T5\\dec.};
+\node[enc=cblue, minimum height=1.2cm] (ea) at (4.6,0) {T5\\Enc.};
+\node[dec=cblue, minimum height=1.2cm] (da) at (6.6,0) {T5\\Dec.};
 \draw[arr] (a7.east) -- (ea); \draw[arr] (ea) -- (da);
 \node[blk=corange] (oa) at (8.9,0) {One token};
 \draw[arr] (da) -- (oa);
@@ -20,10 +20,10 @@
   \node[tok, fill=\c!30] (b\p\k) at (0.8+\p*1.1+\k*0.26,0) {};
 \node[lbl, below=1mm of b03, xshift=2.5mm] {Patches};
 \draw[arr] (xb) -- (b00.west);
-\node[enc=cblue, minimum height=1.2cm] (eb) at (4.6,0) {T5\\enc.};
-\node[dec=cblue, minimum height=1.2cm] (db) at (6.6,0) {T5\\dec.};
+\node[enc=cblue, minimum height=1.2cm] (eb) at (4.6,0) {T5\\Enc.};
+\node[dec=cblue, minimum height=1.2cm] (db) at (6.6,0) {T5\\Dec.};
 \draw[arr] (b13.east) -- (eb); \draw[arr] (eb) -- (db);
-\node[blk=corange] (ob) at (9.5,0) {Quantiles for\\all $H$ steps};
+\node[blk=corange] (ob) at (9.5,0) {Quantiles for\\All $H$ steps};
 \draw[arr] (db) -- node[lbl, above] {One pass} (ob);
 \end{scope}
 \end{tikzpicture}

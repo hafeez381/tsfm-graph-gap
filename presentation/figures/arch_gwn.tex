@@ -1,7 +1,7 @@
 % From the project primer figures.
 \begin{tikzpicture}[primerfig, font=\footnotesize, >={Stealth[length=2.2mm]}]
 \node (X) at (0,0) {$X$};
-\node[lbl, below=0mm of X] {$N\times L$};
+\node[lbl, below=0mm of X] {$N\times 12$};
 \node[blk=cblue] (lin) at (1.4,0) {Linear};
 \draw[arr] (X) -- (lin);
 % one spatial-temporal layer
@@ -31,6 +31,6 @@
 \node[blk=corange] (out) at (11.6,-2.4) {ReLU, linear,\\ReLU, linear};
 \draw[arr] (skip) -- (out);
 \node (Y) at (13.5,-2.4) {$\hat Y$};
-\node[lbl, below=0mm of Y] {$N\times H$};
+\node[lbl, below=0mm of Y] {$N\times 12$};
 \draw[arr] (out) -- (Y);
 \end{tikzpicture}
