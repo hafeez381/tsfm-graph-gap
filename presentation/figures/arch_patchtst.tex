@@ -8,9 +8,9 @@
 \draw[arr] (xa) -- (a00.west);
 \node[blk=cblue] (pa) at (5.6,0) {Linear\\+ position};
 \draw[arr] (a23.east) -- (pa);
-\node[enc=cblue, minimum height=1.4cm] (ea) at (8.2,0) {Transformer\\encoder};
+\node[enc=cblue, minimum height=1.4cm] (ea) at (8.2,0) {Transformer\\Encoder};
 \draw[arr] (pa) -- node[lbl, above] {$n\times d$} (ea);
-\node[blk=corange] (ha) at (10.4,0) {Flatten +\\linear head};
+\node[blk=corange] (ha) at (10.4,0) {Flatten +\\Linear head};
 \draw[arr] (ea) -- (ha);
 \node (ya) at (12.3,0) {$\hat{\vec y}_i\in\mathbb R^{H}$};
 \draw[arr] (ha) -- (ya);

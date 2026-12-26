@@ -6,7 +6,7 @@
   \node[font=\footnotesize\bfseries] at (\x+1.15,3.05) {\t};
   \foreach \r in {0,...,4} \foreach \c in {0,...,4} {
     \pgfmathsetmacro{\on}{\m==0 ? (\r==\c) : (\m==2 ? 1 : \road[\r][\c])}
-    \ifdim\on pt>0.5pt \node[cell, fill=cpurple!45] at (\x+\c*0.46,2.3-\r*0.46) {};
+    \ifdim\on pt>0.5pt \node[cell, fill=maskfill!45] at (\x+\c*0.46,2.3-\r*0.46) {};
     \else \node[cell, fill=white] at (\x+\c*0.46,2.3-\r*0.46) {}; \fi
   }
   \node[lbl] at (\x+0.92,-0.3) {Sending sensor $j$};

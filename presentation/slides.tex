@@ -44,11 +44,12 @@
     \end{beamercolorbox}%
     \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.25ex,dp=1ex,right]{date in head/foot}%
       \usebeamerfont{date in head/foot}%
-      \ifshownum\the\numexpr\value{framenumber}-1\relax{} / 6\fi\ifinappendix A\the\numexpr\value{framenumber}-8\relax\fi\hspace*{2ex}%
+      \ifshownum\ifnum\value{framenumber}>1 \the\numexpr\value{framenumber}-1\relax{} / 6\fi\fi\ifinappendix A\the\numexpr\value{framenumber}-8\relax\fi\hspace*{2ex}%
     \end{beamercolorbox}}%
   \vskip0pt%
 }
 
+\newcommand{\seeapp}[1]{\textcolor{slate}{\scriptsize\itshape #1}}
 % Styles and colors of the drawings reused from the project primer (figures/arch_*.tex)
 \usetikzlibrary{decorations.pathreplacing}
 \definecolor{cblue}{HTML}{1D4ED8}
@@ -56,6 +57,7 @@
 \definecolor{corange}{HTML}{B45309}
 \definecolor{cpink}{HTML}{C0392B}
 \definecolor{cpurple}{HTML}{4A5866}
+\definecolor{maskfill}{HTML}{8A7FD0}
 \definecolor{cteal}{HTML}{1B7A54}
 \definecolor{cgray}{HTML}{6B7280}
 \tikzset{primerfig/.style={
@@ -95,29 +97,30 @@
     \begin{column}{0.51\textwidth}
       \hd{Motivation}
       \begin{itemize}\footnotesize
-        \item Time-series foundation models (TSFMs) forecast a new series \emph{zero-shot}, with no training on it.
-        \item Most are \emph{univariate}. On a road network they read one sensor at a time.
-        \item Traffic also depends on \textbf{nearby sensors}, since jams spread along the road, and on the \textbf{hour of the week}, since rush hours repeat.
+        \item Time-series foundation models (TSFMs) learn from many series. They can then forecast a new one without training on it, which is called \emph{zero-shot}.
+        \item Most read one series at a time. On a road, they see one speed sensor and not the others.
+        \item But jams spread to \textbf{nearby sensors}, and rush hours return at the \textbf{same time every week}.
       \end{itemize}
       \vspace{0.2em}
       \hd{Problem}
       \begin{itemize}\footnotesize
-        \item For each of $N$ sensors, forecast the next hour of speeds from the last hour, in five-minute steps:
-        \[ \vec{x}_i \in \mathbb{R}^{12} \;\longrightarrow\; \hat{\vec{y}}_i \in \mathbb{R}^{12}, \qquad i = 1, \dots, N. \]
-        \item \textbf{Does a frozen TSFM need the road graph, or something else it cannot see?}
+        \item From the last hour of speeds at $N$ sensors and the road links $A$ between them, forecast the next hour (12 five-minute steps):
+        \[ X \in \mathbb{R}^{N \times 12},\; A \in \mathbb{R}^{N \times N} \;\longrightarrow\; \hat{Y} \in \mathbb{R}^{N \times 12} \]
+        \item A TSFM that reads one sensor uses only $\vec{x}_i \in \mathbb{R}^{12}$.
+        \item \textbf{What does a TSFM miss most: the nearby sensors, or the usual speed at this time of the week?}
       \end{itemize}
     \end{column}
     \begin{column}{0.46\textwidth}
       \centering
       \includegraphics[width=0.88\columnwidth]{figures/onset_window.pdf}\\[-0.2em]
-      {\scriptsize One METR-LA sensor. The last hour gives no sign of the jam.}
+      {\scriptsize One real test window. The last hour gives no sign of the jam.}
       \vspace{0.25em}
       \begin{block}{Objectives}
         \begin{itemize}\footnotesize
-          \item[\hd{Q1}] Where do zero-shot TSFMs fall short?
-          \item[\hd{Q2}] Does the graph or the weekly profile fix it?
-          \item[\hd{Q3}] Does a frozen TSFM need less training data?
-          \item[\hd{Q4}] Does it cope better with missing sensors?
+          \item[\hd{Q1}] Measure how far TSFMs are behind a model that sees the whole road network.
+          \item[\hd{Q2}] Find what closes this gap: nearby sensors or each sensor's usual speeds.
+          \item[\hd{Q3}] Compare the models with less training data.
+          \item[\hd{Q4}] Compare them when sensors or road links are missing.
         \end{itemize}
       \end{block}
     \end{column}
@@ -137,8 +140,8 @@
         & loop detectors & (Caltrans PeMS) \\
         Period & Mar--Jun 2012 & Jan--Jun 2017 \\
         Sensors $N$ & 207 & 325 \\
-        Five-minute steps & 34{,}272 & 52{,}128 \\
-        Road edges & 1{,}515 & 2{,}369 \\
+        Five-minute steps & 34{,}272 (119 days) & 52{,}128 (181 days) \\
+        Directed road links & 1{,}515 & 2{,}369 \\
         Missing readings & 8.11\% & 0.03\% \\
         \bottomrule
       \end{tabular}\\[0.5em]
@@ -149,22 +152,22 @@
         \node[anchor=north] at (10.5,0) {Validation};
         \draw[->, asphalt] (0,-0.2) -- node[below, pos=0.5] {Time} (3,-0.2);
       \end{tikzpicture}\\[-0.1em]
-      {\scriptsize Split by time. Test days: 24 on METR-LA, 37 on PeMS-Bay.}\\[0.4em]
+      {\scriptsize Split by time. Training covers 83 and 127 days, testing 24 and 37.}\\[0.4em]
       \includegraphics[width=0.72\columnwidth]{figures/weekly_profile.pdf}
     \end{column}
     \begin{column}{0.47\textwidth}
       \hd{Preprocessing}
       \begin{itemize}\footnotesize
-        \item A stored zero means \emph{no reading}. Such targets are left out of the loss and the scores.
-        \item Windows of 12 input and 12 target steps, moved one step at a time. Targets never cross a split.
-        \item Chronos-Bolt normalizes each window itself. For Graph WaveNet we fill gaps with the last reading and scale by the training mean and standard deviation.
-        \item Road graph from road distances: close sensors get a weight near 1, distant pairs get no edge.
+        \item A stored zero means \emph{no reading}. We leave it out of the loss and the scores.
+        \item Windows have 12 input and 12 target steps. We skip those with no reading in the last hour.
+        \item Chronos-Bolt, our main TSFM, skips missing inputs and scales each window itself. For Graph WaveNet, which sees the whole network, we fill gaps with the last reading and standardize.
+        \item Road links use the road distance $\delta_{ij}$ (standard deviation $\sigma$): $A_{ij} = \exp(-\delta_{ij}^2 / \sigma^2)$. Weak links, below 0.1, are removed.
       \end{itemize}
       \vspace{0.1em}
       \hd{Characteristics}
       \begin{itemize}\footnotesize
-        \item Speeds repeat every week, with rush hours on weekdays. The plot shows one METR-LA sensor.
-        \item Jam onsets are rare. One starts in 4.73\% of METR-LA test windows, and 39.72\% are steady.
+        \item Rush hours repeat every week. The plot shows one sensor's average week, its \textbf{weekly profile}.
+        \item A jam starts in only 4.73\% (METR-LA) and 2.56\% (PeMS-Bay) of test windows. Speed is almost constant in 39.72\% and 80.08\%.
       \end{itemize}
     \end{column}
   \end{columns}
@@ -186,58 +189,70 @@
         \hd{3. Normalize} & \alpha_{ij}^{k} = \exp(e_{ij}^{k}) \,\big/ \textstyle\sum_{l \in \mathcal{N}(i) \cup \{i\}} \exp(e_{il}^{k}) \\
         \hd{4. Mix} & \vec{u}_i = \big\Vert_{k=1}^{4} \operatorname{ELU}\big(\textstyle\sum_{j \in \mathcal{N}(i) \cup \{i\}} \alpha_{ij}^{k} W^k \vec{z}_j\big) \\
         \hd{5. Correct} & \hat{\vec{y}}_i = \hat{\vec{y}}^{(0)}_i + s_i\big(W_g\vec{u}_i + \vec{b}_g\big), \;\; s_i = \max(\bar{x}_i, 1) \\
-        & \text{$\bar{x}_i$ is the mean speed of the last hour, in mph} \\
+        & \text{$\bar{x}_i$ is the mean observed speed of the last hour, in mph} \\
       \end{tabular}
     \end{column}
     \begin{column}{0.47\textwidth}
       \footnotesize
       \hd{Calendar input} $\vec{c}_i = \big(r_{i,\tau},\, \sin\theta_\tau,\, \cos\theta_\tau\big)_{\tau = 1}^{12} \in \mathbb{R}^{36}$\\[0.35em]
-      \textbf{Weekly profile} $\hat{y}^{\text{HA}}_{i,\tau}$: mean training speed of sensor $i$ in the week slot of target step $\tau$ ($7 \times 288 = 2{,}016$ slots), compared with the zero-shot forecast:
-      \[ r_{i,\tau} = \big(\hat{y}^{\text{HA}}_{i,\tau} - \hat{y}^{(0)}_{i,\tau}\big) / s_i \]
-      \textbf{Time of day:} step $d_\tau \in \{0, \dots, 287\}$ of the day becomes the angle $\theta_\tau = 2\pi d_\tau / 288$. So 06:00 is step 72, or $90^\circ$.
+      \textbf{Weekly profile} $\hat{y}^{\text{HA}}_{i,\tau}$, the historical average at target step $\tau$ (training data only):
+      \[ r_{i,\tau} = \frac{\hat{y}^{\text{HA}}_{i,\tau} - \hat{y}^{(0)}_{i,\tau}}{s_i} \]
+      \textbf{Time of day:} step $d_\tau \in \{0, \dots, 287\}$ of the day becomes the angle $\theta_\tau = 2\pi d_\tau / 288$. So 06:00 is step 72, or $90^\circ$.\\[0.3em]
+      \seeapp{Inside the other models: Appendix A1 and A2}
     \end{column}
   \end{columns}
 \end{frame}
 
 % ---------------------------------------------------------------
 \begin{frame}{4. Experimental Setup}
-  \begin{center}\footnotesize
-    \setlength{\tabcolsep}{2.7pt}
-    \begin{tabular}{@{}lrllrrlll@{}}
-      \toprule
-      Model & Parameters & Loss & Optimizer & Learning rate & Weight decay & Batch & Longest & Patience \\
-      \midrule
-      Adapters (calendar) & 37{,}836 (40{,}140) & MAE & Adam & $10^{-3}$ & 0 & 32 windows & 20{,}000 steps & 10 \\
-      PatchTST & 101{,}836 & MAE & Adam & $10^{-3}$ & 0 & 32 windows & 20{,}000 steps & 10 \\
-      Graph WaveNet & 301{,}208 & MAE & Adam & $10^{-3}$ & $10^{-4}$ & 64 windows & 100 epochs & 20 \\
-      Fine-tuned Chronos-Bolt & 47.7 million & Quantile & AdamW & $10^{-5}$ & $10^{-2}$ & 256 series & 20{,}000 steps & 5 \\
-      \bottomrule
-    \end{tabular}
-  \end{center}
-  \vspace{0.1em}
+  \footnotesize
   \begin{columns}[T]
-    \begin{column}{0.44\textwidth}
-      \footnotesize\hd{Loss} over observed targets only ($m_{i,\tau} = 1$):
-      \[ \mathcal{L} = \frac{\sum_{i,\tau} m_{i,\tau}\,\lvert \hat{y}_{i,\tau} - y_{i,\tau} \rvert}{\sum_{i,\tau} m_{i,\tau}} \]
-      \hd{Training}
-      \begin{itemize}\footnotesize
-        \item The encoder runs once. Only the adapter trains.
-        \item $W_g, \vec{b}_g$ start at 0, so training starts at the zero-shot forecast.
-        \item Stop after \emph{patience} validation checks without a better MAE. Keep the best checkpoint.
-        \item 62 training runs, about 44 T4 GPU-hours in total.
-      \end{itemize}
+    \begin{column}{0.56\textwidth}
+      \hd{Adapters}, by the sensors they read (37,836 parameters each)\\[0.3em]
+      \centering
+      \resizebox{0.76\columnwidth}{!}{\input{figures/arch_masks}}\\[0.2em]
+      \raggedright
+      \textbf{Learned graph:} 10 sensors chosen in training.\\[0.1em]
+      \textbf{Calendar MLP, calendar GAT:} with the calendar input $\vec{c}_i$.
     \end{column}
-    \begin{column}{0.54\textwidth}
-      \hd{Experiments}\\[0.2em]
-      \footnotesize
-      \begin{tabular}{@{}l@{\hspace{0.6em}}>{\raggedright\arraybackslash}p{0.88\columnwidth}@{}}
-        \hd{Q1} & Three zero-shot TSFMs (Chronos-Bolt, TimesFM 2.5, Chronos-2) against Graph WaveNet \\[0.25em]
-        \hd{Q2} & One adapter that reads different sensors:
-          \textbf{MLP} itself, \textbf{GAT} its road neighbors $\mathcal{N}(i)$, \textbf{full attention} all sensors, \textbf{learned graph} 10 learned ones. MLP and GAT also with the calendar input. The first three have equal size \\[0.25em]
-        \hd{Q3} & Training on the latest 100\%, 25\% and 5\% of the data (82, 21 and 4 days) \\[0.25em]
-        \hd{Q4} & Up to half of the sensors or road edges removed at test time \\
-      \end{tabular}\\[0.4em]
-      Every model uses seed 651. Five key METR-LA adapters also use seeds 652 and 653.
+    \begin{column}{0.41\textwidth}
+      \hd{Baselines}
+      \begin{itemize}\footnotesize
+        \item \textbf{No training:} historical average, Chronos-Bolt, TimesFM 2.5, Chronos-2
+        \item \textbf{Trained on one sensor's last hour:} PatchTST, fine-tuned Chronos-Bolt
+        \item \textbf{Trained on the whole network:} Graph WaveNet, our reference
+      \end{itemize}
+      \hd{Other variants}\\[0.1em]
+      GATv2, 2 or 3 road hops, two GAT layers, one-day lookback, TimesFM 2.5 as encoder. \seeapp{Appendix A3}
+    \end{column}
+  \end{columns}
+  \vspace{0.3em}
+  {\color{slate!50}\rule{\textwidth}{0.4pt}}\par
+  \vspace{0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.36\textwidth}
+      \setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{3pt}
+      \hd{Loss} over observed targets
+      \[ \mathcal{L} = \frac{\sum_{i,\tau} m_{i,\tau}\,\lvert \hat{y}_{i,\tau} - y_{i,\tau} \rvert}{\sum_{i,\tau} m_{i,\tau}} \]
+      \hd{Attention entropy} (1: plain average)
+      \[ \eta_i^k = -\frac{\sum_{j} \alpha_{ij}^k \ln \alpha_{ij}^k}{\ln \lvert \mathcal{N}(i) \cup \{i\} \rvert}, \;\; j \in \mathcal{N}(i) \cup \{i\} \]
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \hd{Test groups}
+      \begin{itemize}\footnotesize
+        \item \textbf{Onset:} a jam starts in the next hour
+        \item \textbf{Steady:} speed stays within 10\%
+        \item \textbf{Graph-hi, graph-lo:} top and bottom third by graph dependence
+      \end{itemize}
+      \[ \Gamma_i = \big(E_i^{\text{self}} - E_i^{\text{nbr}}\big) / E_i^{\text{self}} \]
+    \end{column}
+    \begin{column}{0.29\textwidth}
+      \hd{Limited and missing data}
+      \begin{itemize}\footnotesize
+        \item \textbf{Training:} the latest 25\% or 5\%
+        \item \textbf{Testing:} up to half of the sensors or road links removed
+      \end{itemize}
+      \seeapp{All 62 training runs: Appendix A4}
     \end{column}
   \end{columns}
 \end{frame}
@@ -257,32 +272,33 @@
   \end{columns}
   \vspace{0.25em}
   \begin{columns}[T]
-    \begin{column}{0.315\textwidth}\centering
+    \begin{column}{0.375\textwidth}\centering
       \includegraphics[height=2.95cm]{figures/gap_by_population.pdf}\\[-0.2em]
-      {\scriptsize (a) Gap from Chronos-Bolt to Graph WaveNet}
+      {\scriptsize (a) Gap: zero-shot Chronos-Bolt minus Graph WaveNet}
     \end{column}
-    \begin{column}{0.385\textwidth}\centering
+    \begin{column}{0.345\textwidth}\centering
       \includegraphics[height=2.95cm]{figures/gap_closure.pdf}\\[-0.2em]
       {\scriptsize (b) Share of the gap closed on METR-LA}
     \end{column}
-    \begin{column}{0.28\textwidth}\centering
+    \begin{column}{0.26\textwidth}\centering
       \includegraphics[height=2.95cm]{figures/learning_curves.pdf}\\[-0.2em]
-      {\scriptsize (c) Error with less training data}
+      {\scriptsize (c) Less data (open: zero-shot)}
     \end{column}
   \end{columns}
   \vspace{0.35em}
   \begin{center}\scriptsize
-    \setlength{\tabcolsep}{4.2pt}
-    \begin{tabular}{@{}lcccccccccc@{}}
+    \setlength{\tabcolsep}{2.9pt}
+    \begin{tabular}{@{}lccccccccccc@{}}
       \toprule
-      METR-LA & Zero-shot & Historical & PatchTST & Full fine- & MLP & Road GAT & Learned & \textbf{Calendar} & Calendar & Graph \\
-      MAE & Chronos-Bolt & average & & tuning & adapter & adapter & graph & \textbf{MLP} & GAT & WaveNet \\
+      METR-LA & Zero-shot & Historical & PatchTST & Full fine- & MLP & Road GAT & Full & Learned & \textbf{Calendar} & Calendar & Graph \\
+      MAE & Chronos-Bolt & average & & tuning & adapter & adapter & attention & graph & \textbf{MLP} & GAT & WaveNet \\
       \midrule
-      All windows & 5.93 & 4.19 & 4.98 & 4.98 & 5.41 & 5.36 & 5.33 & \textbf{3.91} & 4.22 & 3.59 \\
-      Onsets & 22.40 & 12.76 & 22.97 & 22.80 & 22.60 & 22.10 & 20.88 & \textbf{15.26} & 15.78 & 13.92 \\
+      All windows & 5.93 & 4.19 & 4.98 & 4.98 & 5.41 & 5.36 & 5.33 & 5.33 & \textbf{3.91} & 4.22 & 3.59 \\
+      Onsets & 22.40 & 12.76 & 22.97 & 22.80 & 22.60 & 22.10 & 21.60 & 20.88 & \textbf{15.26} & 15.78 & 13.92 \\
       \bottomrule
     \end{tabular}\\[0.3em]
-    \emph{Onset}: free flow in the last hour, then a jam starts within the next hour. \emph{Steady}: speed stays within 10\% of the last hour's mean.
+    \textbf{PeMS-Bay:} the GAT adapter closes 0.29 of the gap. The calendar MLP closes 0.92 and beats Graph WaveNet at onsets, 11.12 against 12.19.\\[0.15em]
+    \seeapp{Other horizons, ablations and missing data: Appendix A3}
   \end{center}
 \end{frame}
 
@@ -295,10 +311,9 @@
     & \hd{Finding} & \hd{Why} \\
     \midrule
     \hd{Q1} & The gap is 2.35 mph, and 8.48 at onsets & Before a jam, the last hour still looks like free flow \\[0.15em]
-    \hd{Q2} & The road graph closes 0.25 of the gap, but 0.22 needs no neighbors. The weekly profile closes 0.86 & Attention is almost a plain average (entropy 0.985 of 1). The profile gives what is usual for this sensor at this hour \\[0.15em]
-    & Graph on top of the calendar: 0.31 mph worse & Likely mixes the neighbors' profiles into the sensor's own \\[0.15em]
-    \hd{Q3} & No. With 5\% of the data, Graph WaveNet has 4.31 and the GAT adapter 5.42 & Four days do not cover the week. Models of one sensor's last hour stop near 4.98 at any amount of data \\[0.15em]
-    \hd{Q4} & With 25\% of sensors dropped, the GAT error rises by 0.02 mph and Graph WaveNet's by 0.94 & The adapter barely uses its neighbors, so this is not real robustness \\
+    \hd{Q2} & The road graph closes 0.25 of the gap, but the MLP without it already closes 0.22. The weekly profile closes 0.86 & Attention is almost a plain average (entropy 0.985 of 1). The profile gives what is usual for this sensor at this hour \\[0.15em]
+    \hd{Q3} & With 5\% of the data (4 days), Graph WaveNet still wins: 4.31 against 5.42 (GAT) and 5.93 (calendar MLP) & Four days do not cover the week, so the weekly profile fails. The GAT adapter gains nothing from more data either \\[0.15em]
+    \hd{Q4} & With 25\% of sensors dropped, the GAT error rises by 0.02 mph and Graph WaveNet's by 0.94 & The adapter barely uses its neighbors, so this is not real robustness \seeapp{(Appendix A3)} \\
     \bottomrule
   \end{tabular}\par
   \vspace{0.9em}
@@ -362,22 +377,25 @@
 % ===============================================================
 \inappendixtrue
 
-\begin{frame}{Appendix A1. Chronos-Bolt and TimesFM 2.5}
+\begin{frame}{Appendix A1. Chronos-Bolt and Graph WaveNet}
   \begin{columns}[T]
-    \begin{column}{0.48\textwidth}\centering
+    \begin{column}{0.46\textwidth}\centering
       \resizebox{\columnwidth}{!}{\input{figures/arch_bolt}}
+      \begin{itemize}\footnotesize
+        \item \textbf{Chronos-Bolt} reads the series in patches and outputs nine quantiles for all steps at once. We use the median.
+        \item The embedding $\vec{h}_i \in \mathbb{R}^{512}$ is the mean of its encoder outputs.
+        \item It sees one sensor at a time.
+      \end{itemize}
     \end{column}
-    \begin{column}{0.50\textwidth}\centering
-      \resizebox{\columnwidth}{!}{\input{figures/arch_timesfm}}\\[0.3em]
-      {\scriptsize TimesFM is decoder-only, and each patch sees only earlier patches.}
+    \begin{column}{0.51\textwidth}\centering
+      \resizebox{\columnwidth}{!}{\input{figures/arch_gwn}}
+      \begin{itemize}\footnotesize
+        \item \textbf{Graph WaveNet} mixes time (gated convolutions) and space (graph convolution, GCN) in each of its eight layers.
+        \item It uses the road graph in both directions, $P_f$ and $P_b$, and a graph that it learns, $\tilde{A}_{\text{adp}}$.
+        \item Our adapter mixes sensors only once, after each hour has become one vector.
+      \end{itemize}
     \end{column}
   \end{columns}
-  \vspace{0.4em}
-  \begin{itemize}\footnotesize
-    \item \textbf{Chronos-Bolt Small} (47.7 million parameters) is our main encoder. Its nine quantiles come out in one pass, and we use the median. The embedding $\vec{h}_i \in \mathbb{R}^{512}$ is the mean over the patch tokens and one register token.
-    \item \textbf{TimesFM 2.5} is the second encoder. We take its last patch state and reduce it from 1,280 to 512 dimensions with a principal component analysis fitted on training windows.
-    \item Both read one sensor at a time. PeMS-Bay uses only Chronos-Bolt, because the training data of the other two include Bay Area sensors.
-  \end{itemize}
 \end{frame}
 
 \begin{frame}{Appendix A2. Chronos-2 and PatchTST}
@@ -394,258 +412,49 @@
   \begin{itemize}\footnotesize
     \item \textbf{Chronos-2} (zero-shot only) adds group attention across sensors. We put all sensors in one group and it still reaches only 5.64 mph. With the calendar as covariates, the one-sensor version gets worse, from 5.89 to 6.12.
     \item \textbf{PatchTST} is trained from scratch without neighbors, with patches of 4 values and stride 2. It stops at 4.98 mph, the same as full fine-tuning of Chronos-Bolt, so one hour of one sensor seems to be the limit.
+    \item \textbf{TimesFM 2.5} embeddings are reduced from 1,280 to 512 numbers with a principal component analysis fitted on training data. PeMS-Bay uses only Chronos-Bolt, because Bay Area data were in the pre-training of the other two.
     \item \textbf{Full fine-tuning} keeps the quantile loss of Chronos-Bolt, for a quantile level $q$:
     \[ \ell_q(y, \hat{y}) = q \max(y - \hat{y}, 0) + (1 - q)\max(\hat{y} - y, 0). \]
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Appendix A3. Graph WaveNet, the Reference Model}
-  \begin{center}
-    \resizebox{!}{3.55cm}{\input{figures/arch_gwn}}
-  \end{center}
-  \vspace{-0.4em}
+\begin{frame}{Appendix A3. More Results}
   \begin{columns}[T]
-    \begin{column}{0.50\textwidth}\footnotesize
-      \hd{Space:} diffusion over the road in both directions and over a learned graph,
-      \[ Z = \sum_{k=0}^{2} P_f^{\,k} X W_{k1} + P_b^{\,k} X W_{k2} + \tilde{A}_{\text{adp}}^{\,k} X W_{k3} \]
-      $P_f$ and $P_b$ are $A$ and $A^{\top}$ with rows scaled to sum to 1.
+    \begin{column}{0.50\textwidth}\centering
+      \includegraphics[height=3.25cm,trim=0 0 226bp 15bp,clip]{../reports/final/figures/rq12_gap_horizon_pop.pdf}\\[-0.1em]
+      {\scriptsize METR-LA. Lookback $L$: one hour (12) or one day (288)}\\[0.35em]
+      \includegraphics[height=2.95cm]{../reports/final/figures/rq34_robustness.pdf}\\[-0.1em]
+      {\scriptsize Error when sensors or road links (edges) are removed}
     \end{column}
-    \begin{column}{0.47\textwidth}\footnotesize
-      \hd{Time:} gated causal convolutions in eight layers with dilations 1, 2, 1, 2, \dots{} see 13 steps, enough for the 12-step lookback.\\[0.3em]
-      \hd{Difference from our adapter:} it mixes sensors in every layer, while the time steps are still separate. Our copy reaches 3.59 mph against 3.53 published.
-    \end{column}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{Appendix A4. Graph Attention and Its Masks}
-  \begin{columns}[T]
-    \begin{column}{0.56\textwidth}\centering
-      \resizebox{\columnwidth}{!}{\input{figures/arch_gat}}
-    \end{column}
-    \begin{column}{0.42\textwidth}\centering
-      \resizebox{\columnwidth}{!}{\input{figures/arch_masks}}\\[0.2em]
-      {\scriptsize Which sensors each adapter reads (five-sensor example).}
-    \end{column}
-  \end{columns}
-  \vspace{0.3em}
-  \begin{itemize}\footnotesize
-    \item \textbf{Road graph:} $A_{ij} = \exp(-\delta_{ij}^2/\sigma^2)$ for road distance $\delta_{ij}$, with $\sigma$ the standard deviation of the distances. Weights below 0.1 are set to 0, the standard choice for these datasets (Li et al., 2018). It drops pairs more than $1.52\,\sigma$ apart.
-    \item \textbf{Neighbors:} $\mathcal{N}(i) = \{j : A_{ij} > 0 \text{ or } A_{ji} > 0\}$, since jams travel backward and cars forward. The median neighborhood has 15 sensors, itself included.
-    \item \textbf{Normalized entropy:} $\eta_i^k = -\sum_j \alpha_{ij}^k \ln \alpha_{ij}^k \,/ \ln \lvert \mathcal{N}(i) \cup \{i\} \rvert$ is 1 for equal weights. Ours is 0.985, like equal weights on 14.4 of 15 sensors.
-    \item \textbf{Learned graph:} $B = \operatorname{softmax}(\operatorname{ReLU}(E_1E_2^{\top}))$ with $E_1, E_2 \in \mathbb{R}^{N \times 10}$. Each sensor reads itself and its 10 largest $B_{ij}$.
-  \end{itemize}
-\end{frame}
-
-\begin{frame}{Appendix A5. Reading the Calendar Input, and the Fixed Blend}
-  \footnotesize
-  \begin{columns}[T]
-    \begin{column}{0.52\textwidth}
-      \hd{How to read $r_{i,\tau}$} (defined on slide 3). It is negative when the sensor is usually slower than the zero-shot forecast, as before a rush hour. If the correction equals $r_{i,\tau}$, the forecast becomes the weekly profile. If it is 0, the zero-shot forecast stays.\\[0.5em]
-      \hd{Example.} Zero-shot 58 mph, usual speed 36, scale 55:
-      \[ r = (36 - 58)/55 = -0.40. \]
-      Applying 75\% of it gives $58 - 0.30 \times 55 = 41.5$ mph.\\[0.5em]
-      \hd{No leakage.} The profile uses training days only, and the time of day of a future step is known.\\[0.5em]
-      \hd{Why an angle.} 23:55 and 00:00 are neighbors in time, but steps 287 and 0 are far apart as numbers. On a circle they are next to each other.
-    \end{column}
-    \begin{column}{0.45\textwidth}
-      \hd{Fixed blend}, the same share in every window:
-      \[ w_\tau \hat{y}^{(0)}_{i,t+\tau} + (1 - w_\tau)\,\hat{y}^{\text{HA}}_{i,t+\tau} \]
-      The profile's share grows from 5\% at 5 minutes to 84\% at 60.\\[0.6em]
-      \centering
+    \begin{column}{0.48\textwidth}\centering\scriptsize
+      \setlength{\tabcolsep}{4pt}
       \begin{tabular}{@{}lrrr@{}}
         \toprule
-        METR-LA, 60 min & All & Onset & $G$ \\
+        MAE at 60 minutes (mph) & All & Onset & $G$ \\
         \midrule
-        Historical average alone & 4.19 & 12.76 & -- \\
-        Fixed blend & 4.21 & 13.74 & 0.74 \\
-        MLP, time of day only & 5.24 & 22.20 & 0.29 \\
-        MLP, weekly profile only & 3.96 & 14.60 & 0.84 \\
-        Calendar MLP, both & 3.91 & 15.26 & 0.86 \\
-        Calendar GAT & 4.22 & 15.78 & 0.73 \\
-        Calendar learned graph & 4.18 & 16.25 & 0.75 \\
+        GAT adapter & 5.36 & 22.10 & 0.25 \\
+        \quad GATv2 attention & 5.29 & 22.09 & 0.27 \\
+        \quad 2 / 3 road hops & 5.35 / 5.34 & 22.06 / 22.06 & 0.25 / 0.25 \\
+        \quad Two layers & 5.32 & 22.23 & 0.26 \\
+        \quad One-day lookback & 4.42 & 20.05 & 0.41 \\
+        \quad TimesFM encoder & 5.16 & 22.35 & 0.13 \\
+        \midrule
+        Calendar MLP & 3.91 & 15.26 & 0.86 \\
+        \quad Time of day only & 5.24 & 22.20 & 0.29 \\
+        \quad Weekly profile only & 3.96 & 14.60 & 0.84 \\
+        Fixed blend, no training & 4.21 & 13.74 & 0.74 \\
+        \midrule
+        PeMS-Bay, GAT adapter & 3.19 & 20.16 & 0.29 \\
+        PeMS-Bay, calendar MLP & 2.12 & 11.12 & 0.92 \\
+        PeMS-Bay, Graph WaveNet & 1.98 & 12.19 & -- \\
         \bottomrule
-      \end{tabular}
+      \end{tabular}\\[0.4em]
+      \raggedright The blend mixes the zero-shot forecast and the weekly profile with the same 12 weights in every window, chosen on validation data. For the one-day lookback and TimesFM, $G$ starts from their own zero-shot error.
     \end{column}
   \end{columns}
 \end{frame}
 
-\begin{frame}{Appendix A6. Parameters and Test Groups}
-  \footnotesize
-  \begin{columns}[T]
-    \begin{column}{0.44\textwidth}
-      \hd{Adapter parameters}\\[0.3em]
-      \begin{tabular}{@{}llr@{}}
-        \toprule
-        Part & Count & \\
-        \midrule
-        Projection $W_p, \vec{b}_p$ & $512 \cdot 64 + 64$ & 32{,}832 \\
-        Head matrices $W^k$ & $4 \cdot 16 \cdot 64$ & 4{,}096 \\
-        Scoring vectors & $4 \cdot 2 \cdot 16$ & 128 \\
-        Output $W_g, \vec{b}_g$ & $64 \cdot 12 + 12$ & 780 \\
-        \midrule
-        Adapter & & 37{,}836 \\
-        Calendar $W_c$ & $36 \cdot 64$ & +2{,}304 \\
-        Learned graph $E_1, E_2$ & $2 \cdot 207 \cdot 10$ & +4{,}140 \\
-        \bottomrule
-      \end{tabular}\\[0.6em]
-      \hd{GPU time at 100\% of the data}\\
-      GAT adapter 894 s, of which 491 s run the encoder once. Graph WaveNet 14,128 s.
-    \end{column}
-    \begin{column}{0.53\textwidth}
-      \hd{Test groups, fixed before any adapter was evaluated}\\[0.2em]
-      $v_i$ is the 85th percentile of the training speeds of sensor $i$, its free-flow speed.
-      \begin{itemize}\footnotesize
-        \item \textbf{Onset:} all lookback readings are at least $0.6\,v_i$ and some target is below it.
-        \item \textbf{Steady:} all readings are within 10\% of the lookback mean.
-        \item \textbf{High and low graph dependence:} top and bottom third of sensors by
-        \[ \Gamma_i = \frac{E_i^{\text{self}} - E_i^{\text{nbr}}}{E_i^{\text{self}}}, \]
-        the error that neighbors remove in a ridge regression. Its median is 0.059.
-      \end{itemize}
-      \begin{tabular}{@{}lrr@{}}
-        \toprule
-        Share of test windows & METR-LA & PeMS-Bay \\
-        \midrule
-        Onset & 4.73\% & 2.56\% \\
-        Steady & 39.72\% & 80.08\% \\
-        \bottomrule
-      \end{tabular}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{Appendix A7. Zero-Shot Error by Horizon and Group}
-  \centering
-  \includegraphics[width=0.90\textwidth]{../reports/final/figures/rq12_gap_horizon_pop.pdf}\\[0.3em]
-  \scriptsize
-  \begin{tabular}{@{}lrrrrl@{}}
-    \toprule
-    METR-LA MAE (mph) & Lookback & 15 min & 30 min & 60 min & Gap at 60 min (95\% interval) \\
-    \midrule
-    Last value & -- & 3.48 & 4.17 & 5.34 & -- \\
-    Historical average & -- & 4.19 & 4.19 & 4.19 & -- \\
-    Chronos-Bolt & 1 hour / 1 day & 3.32 / 3.21 & 4.27 / 3.92 & 5.93 / 5.01 & 2.35 [2.01, 2.64] / 1.42 [1.18, 1.63] \\
-    TimesFM 2.5 & 1 hour / 1 day & 3.36 / 3.09 & 4.14 / 3.70 & 5.40 / 4.53 & 1.82 [1.51, 2.08] / 0.94 [0.76, 1.13] \\
-    Chronos-2 & 1 hour / 1 day & 3.25 / 3.00 & 4.07 / 3.64 & 5.64 / 4.67 & 2.05 [1.73, 2.33] / 1.08 [0.89, 1.26] \\
-    Graph WaveNet & 1 hour & 2.72 & 3.12 & 3.59 & -- \\
-    \bottomrule
-  \end{tabular}
-\end{frame}
-
-\begin{frame}{Appendix A8. Gap Closure of Every Adapter}
-  \centering
-  \includegraphics[width=0.94\textwidth]{../reports/final/figures/rq12_calendar_turn.pdf}\\[0.2em]
-  {\scriptsize Gap closure at 60 minutes on (a) METR-LA and (b) PeMS-Bay, with 95\% intervals. ToD: time of day. HA: historical average. Cal.: both.}
-  \begin{itemize}\footnotesize
-    \item On PeMS-Bay the calendar MLP closes 0.92 of the gap and beats Graph WaveNet at onsets, 11.12 against 12.19 mph.
-    \item The road graph lowers onset error by 0.50 mph [0.43, 0.57] against the MLP adapter, in all three seeds.
-  \end{itemize}
-\end{frame}
-
-\begin{frame}{Appendix A9. Ablations}
-  \footnotesize\centering
-  \begin{tabular}{@{}llrrr@{}}
-    \toprule
-    Setting & Model & All & Onset & $G$ on all windows (95\% interval) \\
-    \midrule
-    METR-LA & GAT adapter & 5.36 & 22.10 & 0.25 [0.24, 0.26] \\
-    & GATv2 & 5.29 & 22.09 & 0.27 [0.27, 0.28] \\
-    & GAT, 2 road hops & 5.35 & 22.06 & 0.25 [0.24, 0.25] \\
-    & GAT, 3 road hops & 5.34 & 22.06 & 0.25 [0.24, 0.26] \\
-    & GAT, two layers & 5.32 & 22.23 & 0.26 [0.25, 0.27] \\
-    & Full attention & 5.33 & 21.60 & 0.26 [0.25, 0.26] \\
-    & Learned graph & 5.33 & 20.88 & 0.26 [0.25, 0.27] \\
-    & Graph WaveNet without time of day & 3.65 & 14.53 & -- \\
-    \midrule
-    One-day lookback & MLP / GAT adapter & 4.41 / 4.42 & 20.31 / 20.05 & 0.42 [0.32, 0.50] / 0.41 [0.34, 0.47] \\
-    TimesFM encoder & MLP / GAT adapter & 5.21 / 5.16 & 22.90 / 22.35 & 0.11 [0.10, 0.11] / 0.13 [0.12, 0.14] \\
-    PeMS-Bay & MLP / GAT adapter & 3.25 / 3.19 & 21.09 / 20.16 & 0.25 [0.24, 0.26] / 0.29 [0.28, 0.30] \\
-    & Calendar MLP / GAT & 2.12 / 2.43 & 11.12 / 12.86 & 0.92 [0.86, 0.95] / 0.74 [0.69, 0.76] \\
-    \bottomrule
-  \end{tabular}\\[0.4em]
-  {\scriptsize 60-minute test MAE in mph, seed 651. For the one-day lookback and TimesFM, $G$ starts from their own zero-shot error.}
-\end{frame}
-
-\begin{frame}{Appendix A10. Missing Sensors and Missing Edges}
-  \begin{columns}[c]
-    \begin{column}{0.40\textwidth}\centering
-      \includegraphics[width=\columnwidth]{../reports/final/figures/rq34_robustness.pdf}\\
-      {\scriptsize Error on the sensors that still report, mean of three random draws.}
-    \end{column}
-    \begin{column}{0.57\textwidth}\footnotesize
-      \begin{tabular}{@{}lrr@{}}
-        \toprule
-        Rise in MAE (mph) & GAT adapter & Graph WaveNet \\
-        \midrule
-        10\% of sensors dropped & +0.01 & +0.20 \\
-        25\% of sensors dropped & +0.02 & +0.94 \\
-        50\% of sensors dropped & +0.05 & +1.94 \\
-        25\% of edges removed & +0.02 & +0.48 \\
-        50\% of edges removed & +0.05 & +1.32 \\
-        \bottomrule
-      \end{tabular}\\[0.7em]
-      \hd{A sensor with no reading in the last hour} (26,721 windows)\\[0.2em]
-      \begin{tabular}{@{}lr@{}}
-        \toprule
-        Model & MAE (mph) \\
-        \midrule
-        Historical average & 5.53 \\
-        GAT adapter & 6.46 \\
-        Graph WaveNet & 7.56 \\
-        MLP adapter & 7.93 \\
-        \bottomrule
-      \end{tabular}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{Appendix A11. Uncertainty and Seeds}
-  \footnotesize
-  \hd{Paired day bootstrap.} Windows five minutes apart overlap, so they are not independent. We draw whole test days with replacement, use the same days for both models, compute the difference in MAE, repeat 1,000 times and take the 2.5th and 97.5th percentiles.\\[0.8em]
-  \centering
-  \begin{tabular}{@{}llrrr@{}}
-    \toprule
-    Difference in MAE (mph) & Group & Seed 651 & Seed 652 & Seed 653 \\
-    \midrule
-    GAT minus MLP & Onset & $-$0.50 [$-$0.57, $-$0.43] & $-$0.43 [$-$0.49, $-$0.37] & $-$0.51 [$-$0.58, $-$0.46] \\
-    Learned graph minus GAT & Onset & $-$1.21 [$-$1.43, $-$0.96] & $-$0.82 [$-$1.01, $-$0.61] & $-$1.37 [$-$1.67, $-$1.04] \\
-    Calendar MLP minus MLP & All & $-$1.50 [$-$1.71, $-$1.27] & $-$1.51 [$-$1.72, $-$1.29] & $-$1.52 [$-$1.73, $-$1.28] \\
-    Calendar GAT minus calendar MLP & All & +0.31 [+0.26, +0.35] & +0.31 [+0.26, +0.36] & +0.34 [+0.29, +0.39] \\
-    \bottomrule
-  \end{tabular}\\[0.8em]
-  \raggedright
-  Negative values favor the first model. Every sign is the same in all three seeds, and no interval contains zero.
-\end{frame}
-
-\begin{frame}{Appendix A12. Error and Cost by Share of Training Data}
-  \begin{columns}[c]
-    \begin{column}{0.36\textwidth}\centering
-      \includegraphics[width=\columnwidth]{../reports/final/figures/rq34_learning_curves.pdf}
-    \end{column}
-    \begin{column}{0.61\textwidth}\footnotesize
-      \setlength{\tabcolsep}{4pt}
-      \begin{tabular}{@{}lrrrrr@{}}
-        \toprule
-        MAE (mph) & 100\% & 25\% & 5\% & Parameters & GPU (s) \\
-        \midrule
-        Graph WaveNet & 3.59 & 3.79 & 4.31 & 301{,}208 & 14{,}128 \\
-        Calendar MLP & 3.91 & 4.32 & 5.93 & 40{,}140 & 758 \\
-        Calendar GAT & 4.22 & 4.39 & 5.93 & 40{,}140 & 808 \\
-        PatchTST & 4.98 & 4.98 & 4.99 & 101{,}836 & 982 \\
-        Full fine-tuning & 4.98 & 4.98 & 4.99 & 47.7 million & 1{,}199 \\
-        Full attention & 5.33 & 5.33 & 5.43 & 37{,}836 & 812 \\
-        GAT adapter & 5.36 & 5.34 & 5.42 & 37{,}836 & 894 \\
-        MLP adapter & 5.41 & 5.40 & 5.41 & 37{,}836 & 731 \\
-        \bottomrule
-      \end{tabular}
-      \begin{itemize}\footnotesize
-        \item Each share is the most recent block before validation.
-        \item At 5\% the calendar MLP never improves on validation, so its zero-shot starting point is kept (open square).
-      \end{itemize}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{Appendix A13. All 62 Training Runs}
+\begin{frame}{Appendix A4. All 62 Training Runs}
   \scriptsize\centering
   \begin{tabular}{@{}lllllr@{}}
     \toprule
